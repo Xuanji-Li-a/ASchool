@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.scene text eol=lf
+*.umap binary
+*.uasset binary
+*.ubulk binary
+*.uexp binary
+*.png binary
+*.fbx binary
+*.blend binary

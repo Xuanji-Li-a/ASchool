@@ -1,0 +1,28 @@
+# UE, Visual Studio and local outputs
+/Build/
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+.vs/
+*.sln
+__pycache__/
+*.pyc
+*.pdb
+*.obj
+*.ilk
+*.log
+*.user
+*.tmp
+/ASchool.exe
+/Releases/
+/ASchool-*.zip
+/Preview/
+/Art/
+*.partial
+.env
+.env.*
+
+# Keep the collision snapshot paired with the checked-in UE level.
+/Content/Generated/*.scene
+!/Content/Generated/teaching_01_ue.scene
