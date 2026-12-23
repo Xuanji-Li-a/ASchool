@@ -10,9 +10,11 @@ from pathlib import Path
 
 if __package__:
     from .generate import School, ROOT, DEFAULT, FRAME, TRIM, WOOD, STONE, WALL, LIGHT
+    from .rivers import compile_channels, compile_lakes
     from .layout import check, fields, number, array
 else:
     from generate import School, ROOT, DEFAULT, FRAME, TRIM, WOOD, STONE, WALL, LIGHT
+    from rivers import compile_channels, compile_lakes
     from layout import check, fields, number, array
 
 LAYOUT = ROOT/'Data/campus.json'
@@ -124,7 +126,7 @@ def height_scale(p,model):
 
 
 def validate(data,templates):
-    fields(data,('spawn','buildings'),('streaming','paths'))
+    fields(data,('spawn','buildings'),('streaming','paths','rivers','lakes'))
     stream=data.get('streaming',dict(load=48,unload=60))
     fields(stream,('load','unload'))
     number(stream['load'],12,100)
@@ -190,6 +192,32 @@ def foundation(model,z):
             B(0,s*(model.b+.88+(i-.5)*.36),-z,model.l*2-.84,.36,z*(count-i)/count,STONE)
 
 
+def bridge(yard,axis,along,across,span,breadth):
+    def beam(u,v,z,w,d,h,col,solid=0,mat=0):
+        x,y=along+u,across+v
+        args=(x,y,z,w,d,h) if not axis else (y,x,z,d,w,h)
+        yard.box(*args,col,solid,mat,'bridge')
+    # The existing continuous paved road is the wearing surface.
+    beam(0,0,-.37,span,breadth,.31,STONE)
+    for side in (-1,1):
+        v=side*(breadth/2-.11)
+        beam(0,v,-.29,span,.34,.43,STONE,1)
+        beam(0,v,.82,span,.11,.1,WOOD,0,4)
+        for z in (.31,.53,.73):
+            beam(0,v,z,span,.04,.035,FRAME)
+        n=math.ceil(span/1.55)
+        for j in range(n+1):
+            u=span*(j/n-.5)
+            beam(u,v,.14,.075,.075,.7,FRAME)
+            if j in (0,n):
+                beam(u,v,-.15,.4,.4,1.13,STONE)
+                beam(u,v,.98,.46,.46,.085,FRAME)
+        beam(side*(span/2-.4),0,-1.5,.52,breadth,1.13,STONE)
+        # Hidden waist-high rail collider. The mesh consists of separate bars.
+        beam(0,v,.14,span,.13,.77,FRAME,1,0)
+        yard.items[-1]=(*yard.items[-1][:-1],'guard')
+
+
 def landscape(data,templates):
     yard=Building(read(DEFAULT))
     B=yard.box
@@ -214,6 +242,16 @@ def landscape(data,templates):
         path((tx+u)/2,v,abs(tx-u)+4.8,4.8)
         if ty!=v:
             path(tx,(ty+v)/2,5.6,abs(ty-v)+5.6)
+    footprints=[]
+    for p in data['buildings']:
+        m=templates[p['type']]
+        a,b=m.a+4.5,m.b+max(3.5,1+math.ceil(p['position'][2]/.18)*.36)
+        footprints.append((p['id'],[project(p,i*a,j*b) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]]))
+    yard.rivers=compile_channels(data,footprints,paths)
+    yard.lakes=compile_lakes(data,yard.rivers,footprints,paths)
+    for river in yard.rivers:
+        for crossing in river.bridges:
+            bridge(yard,*crossing)
     # Union the paved rectangles into disjoint strips to avoid coplanar flicker.
     edges=sorted({round(x+t*w/2,4) for x,y,w,d in paths for t in (-1,1)})
     for left,right in zip(edges,edges[1:]):
@@ -227,6 +265,7 @@ def landscape(data,templates):
         for bottom,top in merged:
             B((left+right)/2,(bottom+top)/2,-.058,right-left,top-bottom,.052,STONE,1,1)
     def clear(x,y,margin):
+        if any(r.near(x,y,margin) for r in yard.rivers+yard.lakes): return False
         if any(abs(x-u)<w/2+margin and abs(y-v)<d/2+margin for u,v,w,d in paths):
             return False
         for p in data['buildings']:
@@ -248,7 +287,7 @@ def landscape(data,templates):
               r,r,r,rng.choice(['628845','86a951','447349']),4,5)
     for t in (-1,1):
         for n in range(-15,24):
-            x,y=sx+t*3.75,sy+n*8
+            x,y=(trunks[0][0] if trunks else sx)+t*3.75,sy+n*8
             if not clear(x,y,.43): continue
             B(x,y,-.03,.12,.12,3.21,FRAME)
             B(x,y,3.18,.32,.32,.58,LIGHT,0,7)
@@ -265,7 +304,19 @@ def prepare(data):
 def compile_scene(data,templates,yard):
     out=io.StringIO()
     stream=data.get('streaming',dict(load=48,unload=60))
-    print('CAMPUS2',len(data['buildings']),*data['spawn'],stream['load'],stream['unload'],file=out)
+    print('CAMPUS4' if yard.rivers or yard.lakes else 'CAMPUS3',len(data['buildings']),*data['spawn'],stream['load'],stream['unload'],len(yard.rivers),file=out)
+    for r in yard.rivers:
+        print(r.id,r.width,r.depth,r.water,r.margin,r.bank,len(r.sections),len(r.bridges),file=out)
+        for s in r.sections:
+            print(*(round(v,7) for v in (s.x,s.y,s.nx,s.ny,s.width,s.depth)),file=out)
+        for bridge_info in r.bridges:
+            print(*bridge_info,file=out)
+    if yard.rivers or yard.lakes:
+        print(len(yard.lakes),file=out)
+        for lake in yard.lakes:
+            print(lake.id,*lake.center,lake.depth,lake.water,len(lake.rim),file=out)
+            for x,y in lake.rim:
+                print(round(x,6),round(y,6),file=out)
     yard.serialize(out)
     for p in data['buildings']:
         m=copy.copy(templates[p['type']])
@@ -295,4 +346,5 @@ if __name__=='__main__':
     else:
         ART.mkdir(exist_ok=True,parents=True)
         (ART/'campus.scene').write_text(scene,encoding='utf-8')
+    print('Rivers:',[(r.id,len(r.sections),len(r.bridges)) for r in yard.rivers])
     print('Campus:',[(p['id'],len(templates[p['type']].rooms)) for p in data['buildings']])

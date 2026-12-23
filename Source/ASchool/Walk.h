@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <array>
 #include <algorithm>
 #include <vector>
 #include <string>
@@ -47,6 +48,39 @@ struct Room
     float width, depth;
     int site=0;
 };
+struct Crossing
+{
+    int axis;
+    float along, across, span, breadth;
+};
+struct River
+{
+    std::string id,bank;
+    float width,depth,water,margin;
+    std::vector<Crossing> bridges;
+};
+struct Point {float x,y;};
+struct Lake
+{
+    std::string id;
+    Point center{};
+    float depth=0,water=0;
+    float minX=180, minY=170, maxX=-180, maxY=-170;
+    std::vector<Point> rim;
+    bool contains(float u,float v) const
+    {
+        if (u<minX || u>maxX || v<minY || v>maxY) return false;
+        bool inside=false;
+        Point prev=rim.back();
+        for (Point p:rim)
+        {
+            if ((prev.y>v)!=(p.y>v) && u<prev.x+(p.x-prev.x)*(v-prev.y)/(p.y-prev.y))
+                inside=!inside;
+            prev=p;
+        }
+        return inside;
+    }
+};
 struct World
 {
     int floors = 0, steps = 0;
@@ -71,17 +105,118 @@ struct World
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, eye = 1.62f;
     static constexpr float radius = .24f, tall = 1.78f;
     static int cell(float x) { return int(std::floor(x / 3)); }
+    std::vector<River> rivers;
+    using Strip=std::array<Point,4>;
+    std::map<std::pair<int,int>,std::vector<Strip>> riverGrid;
+    std::vector<Lake> lakes;
+    bool readLakes(std::istream& in)
+    {
+        int count;
+        if (!(in>>count) || count<0 || count>4) return false;
+        for (int j=0;j<count;++j)
+        {
+            auto& lake=lakes.emplace_back();
+            int n;
+            if (!(in>>lake.id>>lake.center.x>>lake.center.y>>lake.depth>>lake.water>>n) ||
+                n<3 || n>512 || lake.depth<.3f || lake.depth>20 ||
+                lake.water< -3 || lake.water>-.25f) return false;
+            lake.rim.reserve(n);
+            for (int i=0;i<n;++i)
+            {
+                Point p{};
+                if (!(in>>p.x>>p.y) || std::abs(p.x)>179 || std::abs(p.y)>169) return false;
+                float dx=p.x-lake.center.x,dy=p.y-lake.center.y;
+                float len=std::hypot(dx,dy);
+                if (len<1.f) return false;
+                p.x+=dx*radius/len; p.y+=dy*radius/len;
+                lake.minX=std::min(lake.minX,p.x); lake.maxX=std::max(lake.maxX,p.x);
+                lake.minY=std::min(lake.minY,p.y); lake.maxY=std::max(lake.maxY,p.y);
+                lake.rim.push_back(p);
+            }
+        }
+        return true;
+    }
+    bool readRivers(std::istream& in,bool profiles)
+    {
+        int count;
+        if (!(in>>count) || count<0 || count>8) return false;
+        for (int j=0;j<count;++j)
+        {
+            auto& r=rivers.emplace_back();
+            int n,m;
+            if (!(in>>r.id>>r.width>>r.depth>>r.water>>r.margin>>r.bank>>n>>m) ||
+                n<2 || n>1800 || m<0 || m>1024 || r.width<2 || r.width>45 ||
+                r.depth<.3f || r.depth>12 || r.water>-.25f || r.water< -3 ||
+                r.margin<.4f || r.margin>6 || (r.bank!="natural" && r.bank!="stone")) return false;
+            Point right{},left{};
+            for (int i=0;i<n;++i)
+            {
+                float u,v,nx,ny;
+                if (!(in>>u>>v>>nx>>ny) || std::abs(u)>350 || std::abs(v)>350 ||
+                    std::abs(nx*nx+ny*ny-1)>.001f) return false;
+                float width=r.width,depth=r.depth;
+                if (profiles && (!(in>>width>>depth) || width<2 || width>45 || depth<.3f || depth>12))
+                    return false;
+                const float edge=width*.5f+r.margin+radius;
+                Point a0{u-edge*nx,v-edge*ny},a1{u+edge*nx,v+edge*ny};
+                if (i)
+                {
+                    Strip q{right,a0,a1,left};
+                    int x0=cell(u),x1=x0,y0=cell(v),y1=y0;
+                    for (auto p:q)
+                    {
+                        x0=std::min(x0,cell(p.x)); x1=std::max(x1,cell(p.x));
+                        y0=std::min(y0,cell(p.y)); y1=std::max(y1,cell(p.y));
+                    }
+                    for (int col=x0;col<=x1;++col)
+                        for (int row=y0;row<=y1;++row)
+                            riverGrid[{col,row}].push_back(q);
+                }
+                right=a0; left=a1;
+            }
+            for (int k=0;k<m;++k)
+            {
+                auto& d=r.bridges.emplace_back();
+                if (!(in>>d.axis>>d.along>>d.across>>d.span>>d.breadth) ||
+                    (d.axis!=0 && d.axis!=1) || d.span<=0 || d.breadth<=0) return false;
+            }
+        }
+        return true;
+    }
+    bool inChannel(float u,float v) const
+    {
+        for (const auto& lake:lakes) if (lake.contains(u,v)) return true;
+        auto it=riverGrid.find({cell(u),cell(v)});
+        if (it==riverGrid.end()) return false;
+        for (const auto& q:it->second)
+        {
+            bool inside=true;
+            Point last=q.back();
+            for (auto p:q)
+            {
+                if ((p.x-last.x)*(v-last.y)-(p.y-last.y)*(u-last.x)<-.0001f)
+                { inside=false; break; }
+                last=p;
+            }
+            if (inside) return true;
+        }
+        return false;
+    }
     bool load(std::istream &in)
     {
         std::string magic;
         int count=0;
         multi=(in >> std::ws).peek()=='C';
         if (multi && (!(in >> magic >> count >> spawnX >> spawnY >> spawnYaw)
-            || (magic!="CAMPUS1" && magic!="CAMPUS2") || count<1 || count>32))
+            || (magic!="CAMPUS1" && magic!="CAMPUS2" && magic!="CAMPUS3" && magic!="CAMPUS4") || count<1 || count>32))
             return false;
-        streaming=magic=="CAMPUS2";
+        const bool profiles=magic=="CAMPUS4";
+        streaming=magic=="CAMPUS2" || magic=="CAMPUS3" || profiles;
         if (streaming && (!(in >> loadDistance >> unloadDistance) || loadDistance<12 ||
             unloadDistance<loadDistance+5 || unloadDistance>130)) return false;
+        rivers.clear(); riverGrid.clear(); lakes.clear();
+        if ((magic=="CAMPUS3" || profiles) && !readRivers(in,profiles)) return false;
+        if (profiles && !readLakes(in)) return false;
         rooms.clear();
         boxes.clear();
         grid.clear();
@@ -195,7 +330,7 @@ struct World
         z = 0;
         eye = 1.62f;
         yaw = multi ? spawnYaw*.01745329252f : 0;
-        pitch = .15f;
+        pitch = rivers.empty() && lakes.empty() ? .15f : -.095f;
     }
     bool overlaps(const Box &o, float u, float v) const
     {
@@ -217,6 +352,8 @@ struct World
             auto &o = boxes[index];
             if (o.open || !overlaps(o, px, py))
                 continue;
+            // Only the continuous turf is cut out. Paved bridge decks still support walking.
+            if (!o.site && o.material==8 && inChannel(px,py)) continue;
             float top = sites[o.site].z + o.z + o.h / 2;
             if (top <= z + .221f)
             {

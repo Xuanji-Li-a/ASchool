@@ -169,7 +169,23 @@ def main():
     data += rng.normal(0,3.6,(576,2048,1))
     Image.fromarray(np.clip(data,0,255).astype('uint8')).save(TEX/'T_Chalk.png')
     (ART/'labels.json').write_text(json.dumps(dict(names=labels,cols=columns,rows=rows),ensure_ascii=False),encoding='utf-8')
-    print(f"{len(labels)} labels, eight PBR sets and contact atlas ready")
+    if residence:
+        stone('Quay',4,9,[145,140,125],np.array([65,69,62]),4,.5,8,.78)
+        # Low-amplitude, seamless bands in the tangent direction of flow.
+        ripple=noise(32,8)*.72+noise(64,16)*.48+noise(128,32)*.22+noise(128,128)*.12
+        save('River',np.array([45,95,96])+ripple[:,:,None]*4,ripple,np.full_like(ripple,.15))
+        # Weathered stones and damp sediment, tiled and generated locally.
+        for key,base,gloss in [('Gravel',[124,116,97],.79),('WetRock',[76,78,65],.51),('Shale',[102,101,94],.68)]:
+            grain=noise(512)*.55+noise(256)*.45
+            broad=noise(8)*.56+noise(16)*.42+noise(32)*.36
+            chips=noise(64)*.7+noise(128)*.32+grain*.13
+            cracks=np.exp(-abs(chips)*8)
+            height=broad*.5+chips*.57+grain*.17-cracks*.54
+            value=grain*13+broad*18+chips*14-cracks*34
+            moss=np.maximum(0,noise(8)+grain*.2-.25)
+            rgb=base+value[:,:,None]+moss[:,:,None]*[-9,3,-16]
+            save(key,rgb,height,gloss+grain*.06+broad*.04)
+    print(f"{len(labels)} labels, PBR sets and contact atlas ready")
 
 
 if __name__ == '__main__':

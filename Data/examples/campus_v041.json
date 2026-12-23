@@ -1,0 +1,45 @@
+{
+  "spawn": [-77.8,-42,56],
+  "rivers": [
+    {
+      "id": "West",
+      "points": [[-65,-181],[-71,-142],[-69,-102],[-68.6,-70],[-70,-42],[-70.9,-16],[-68.7,18],[-70.6,51],[-68.5,78],[-70,109],[-68.6,139],[-73,181]],
+      "width": 8.4, "depth": 2.2, "water_level": -0.64,
+      "bank": "natural", "bank_width": 1.5
+    },
+    {
+      "id": "East",
+      "points": [[48,180],[54.7,137],[53,107],[54.4,78],[52.8,49],[54.5,18],[52.8,-12],[54,-42],[55,-72],[52.4,-102],[54.2,-132],[50,-180]],
+      "width": 10, "depth": 3.1, "water_level": -0.92,
+      "bank": "stone", "bank_width": 0.7
+    }
+  ],
+  "streaming": {"load": 48, "unload": 60},
+  "paths": [[-8, -161, -8, 0], [-8, 32, -8, 85], [-80, -151, -80, 138], [64, -151, 64, 138], [-80, -102, 64, -102], [-80, -42, 64, -42], [-80, 18, -32, 18], [16, 18, 64, 18], [-80, 78, 64, 78], [-80, 138, 64, 138], [-35,78,-35,138], [19,78,19,138]],
+  "buildings": [
+    {"id":"A1","type":"teaching","position":[-8,16,0],"rotation":0,"height":14.4},
+    {"id":"D1","type":"dorm","position":[33,-12,0.72],"rotation":90,"height":10.2},
+    {"id":"D2","type":"dorm","position":[-49,-12,0.36],"rotation":-90},
+    {"id":"D3","type":"dorm","position":[33,-72,0],"rotation":90},
+    {"id":"D4","type":"dorm","position":[-49,-72,0],"rotation":-90},
+    {"id":"D5","type":"dorm","position":[33,-132,0],"rotation":90},
+    {"id":"D6","type":"dorm","position":[-49,-132,0],"rotation":-90},
+    {"id":"D7","type":"dorm","position":[33,48,0],"rotation":90},
+    {"id":"D8","type":"dorm","position":[-49,48,0],"rotation":-90},
+    {"id":"D9","type":"dorm","position":[33,108,0],"rotation":90},
+    {"id":"D10","type":"dorm","position":[-49,108,0],"rotation":-90},
+    {"id":"A2","type":"teaching","position":[-111,-132,0],"rotation":0},
+    {"id":"A8","type":"teaching","position":[95,-132,0],"rotation":0},
+    {"id":"A3","type":"teaching","position":[-111,-78,0],"rotation":0},
+    {"id":"A9","type":"teaching","position":[95,-78,0],"rotation":0},
+    {"id":"A4","type":"teaching","position":[-111,-24,0],"rotation":0},
+    {"id":"A10","type":"teaching","position":[95,-24,0],"rotation":0},
+    {"id":"A5","type":"teaching","position":[-111,30,0],"rotation":0},
+    {"id":"A11","type":"teaching","position":[95,30,0],"rotation":0},
+    {"id":"A6","type":"teaching","position":[-111,84,0],"rotation":0},
+    {"id":"A12","type":"teaching","position":[95,84,0],"rotation":0},
+    {"id":"A7","type":"teaching","position":[-111,138,0],"rotation":0},
+    {"id":"D11","type":"dorm","position":[95,138,0],"rotation":0},
+    {"id":"D12","type":"dorm","position":[-8,100,0],"rotation":0}
+  ]
+}

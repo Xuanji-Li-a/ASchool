@@ -9,6 +9,8 @@ from pathlib import Path
 from generate import DEFAULT, ROOT, School
 from floorplan import drawings
 import campus
+from rivers import compile_channels, ground_strips, edges, rectangle
+from river_mesh import bank_profile
 
 DEFAULTS = json.loads((DEFAULT.parent/'examples/teaching_v02.json').read_text(encoding="utf-8"))
 SAMPLE = json.loads((DEFAULT.parent/'examples/teaching_v031.json').read_text(encoding="utf-8"))
@@ -21,14 +23,64 @@ class ConfigTests(unittest.TestCase):
             dict(id='North',type='teaching',position=[-36,16,.46],rotation=-32,height=15),
             dict(id='East',type='dorm',position=[28,-18,1.08],rotation=37,height=10.8),
             dict(id='West',type='dorm',position=[22,38,0],rotation=-144,height=9.9)])
+        eastbound=alternate|dict(paths=[[0,-70,0,55]],rivers=[
+            dict(id='Cross',points=[[-185,-54],[0,-53],[184,-55]],width=7,depth=1.5)])
         with tempfile.TemporaryDirectory() as tmp:
-            for data in (sample,campus.read(DEFAULT.parent/'examples/campus_v032.json'),alternate):
+            for data in (sample,eastbound,campus.read(DEFAULT.parent/'examples/campus_v032.json'),
+                         campus.read(DEFAULT.parent/'examples/campus_v033.json'),alternate):
                 templates,yard=campus.prepare(data)
                 text=campus.compile_scene(data,templates,yard)
                 self.assertEqual(text,campus.compile_scene(data,templates,yard))
                 path=Path(tmp)/'campus.scene'
                 path.write_text(text,encoding='utf-8')
                 subprocess.run([ROOT/'Build/check.exe',path],check=True)
+                if not yard.rivers:
+                    header,body=text.split('\n',1)
+                    legacy=header.replace('CAMPUS3','CAMPUS2').rsplit(' ',1)[0]
+                    path.write_text(legacy+'\n'+body,encoding='utf-8')
+                    subprocess.run([ROOT/'Build/check.exe',path],check=True)
+
+    def test_rivers(self):
+        cfg=dict(id='West',points=[[-60,-180],[-64,-70],[-58,100],[-60,180]],width=8.4,depth=2.2)
+        cfg2=cfg|dict(id='East',bank='stone',points=[[53,180],[54,-180]],depth=3.1)
+        roads=[(0,y,200,5.6) for y in range(-120,121,60)]
+        channels=compile_channels(dict(spawn=[0,0,0],rivers=[cfg,cfg2]),[],roads)
+        self.assertEqual([(r.id,r.bank,len(r.bridges)) for r in channels],
+                         [('West','natural',5),('East','stone',5)])
+        for width in (3,11):
+            for points in ([[190,0],[-190,0]],[[-190,0],[190,0]]):
+                cfg=dict(id='A',points=points,width=width,depth=3.2)
+                river,=compile_channels(dict(spawn=[0,40,0],rivers=[cfg]),[],[(1,0,5,60)])
+                self.assertEqual(river.bridges[0][0],1)
+                self.assertEqual(river.depth,3.2)
+                profile=bank_profile(river)
+                self.assertAlmostEqual(min(z for _,z,_ in profile),river.water-3.2)
+                self.assertIn((width/2,river.water,'WetRock'),profile)
+                self.assertAlmostEqual(profile[-1][0],river.outer)
+                self.assertAlmostEqual(river.bridges[0][3],width+3+.92)
+                area=sum(a*d-b*c for poly in ground_strips([river])
+                         for (a,b),(c,d) in edges(poly))/2
+                self.assertAlmostEqual(area,360*(340-width-3))
+        self.assertEqual(len(list(ground_strips([]))),1)
+
+    def test_river_invalid(self):
+        base=dict(id='West',points=[[0,-20],[0,20]],width=5,depth=2)
+        def make(config):
+            return compile_channels(dict(spawn=[30,0,0],rivers=[config]),[],[])
+        for change in [dict(width=0),dict(depth=False),dict(depth=-1),dict(bank='ice'),
+                       dict(water_level=0),dict(bank_width=0),dict(points=[[0,0]]),
+                       dict(points=[[0,0],[2,2],[0,0]]),dict(points=[[30,-10],[30,10]]),
+                       dict(points=[[0,0],[0,20],[20,20],[20,10],[-20,10]])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                make(base|change)
+        data=dict(spawn=[30,0,0],rivers=[base])
+        for other in [base,base|dict(id='East')]:
+            with self.assertRaises(ValueError):
+                compile_channels(data|dict(rivers=[base,other]),[],[])
+        with self.assertRaisesRegex(ValueError,'overlaps School'):
+            compile_channels(data,[('School',rectangle(0,0,10,10))],[])
+        with self.assertRaisesRegex(ValueError,'both banks'):
+            compile_channels(data,[],[(3,0,10,3)])
 
     def test_campus_invalid(self):
         a=dict(id='A',type='teaching',position=[-20,10,0],rotation=-22)

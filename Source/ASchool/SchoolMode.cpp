@@ -281,7 +281,7 @@ void ASchoolWalker::UpdateZones()
         const float Distance=P.distance(Model.x,Model.y);
         float Target=Model.coverage(Distance);
         if (bAllDetail) Target=0.f;
-        if (PreviewFrame>=700 && !bBenchmark)
+        if (PreviewFrame>=700 && PreviewFrame<1000 && !bBenchmark)
             Target=PreviewFrame<800 ? 1.f : PreviewFrame<900 ? .5f : 0.f;
         const float Dt=FMath::Min(GetWorld()->GetDeltaSeconds(),.033f);
         Zone.SetCoverage(FMath::FInterpConstantTo(Zone.Coverage,Target,Dt,3.5f));
@@ -566,7 +566,23 @@ void ASchoolWalker::TickPreview()
             Model.x=-171.f; Model.y=-289.f; Model.eye=185.f;
             Target=FVector(-38,-14,0);
         }
-        if (PreviewFrame>=700)
+        if (PreviewFrame>=1000)
+        {
+            Site=0;
+            Model.x=-70.f; Model.y=-39.82f; Model.eye=1.68f;
+            Target=FVector(-25,-69,-1.5);
+            if (PreviewFrame==1100)
+            {
+                Model.x=54.5f; Model.y=20.2f;
+                Target=FVector(37,53,-1.65);
+            }
+            if (PreviewFrame==1200)
+            {
+                Model.x=-81.f; Model.y=-57.f; Model.eye=7.f;
+                Target=FVector(-40,-68,0);
+            }
+        }
+        else if (PreviewFrame>=700)
         {
             Model.y=-Model.b-40.f;
             Model.eye=3.f;
@@ -584,12 +600,13 @@ void ASchoolWalker::TickPreview()
     {
         const TCHAR* Views[]={TEXT("UE_Exterior.png"),TEXT("UE_Room.png"),TEXT("UE_Passage.png"),
                              TEXT("UE_Campus.png"),TEXT("UE_Dorm.png"),TEXT("UE_DormRoom.png"),TEXT("UE_District.png"),
-                             TEXT("UE_Far.png"),TEXT("UE_Blend.png"),TEXT("UE_Near.png")};
+                             TEXT("UE_Far.png"),TEXT("UE_Blend.png"),TEXT("UE_Near.png"),
+                             TEXT("UE_WestRiver.png"),TEXT("UE_EastRiver.png"),TEXT("UE_RiverBridge.png")};
         const FString Name=Views[PreviewFrame/100];
         const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Preview") / Name);
         FScreenshotRequest::RequestScreenshot(Path, false, false, false);
     }
-    if (++PreviewFrame == (DormSite ? 1000 : Model.multi ? 400 : Model.planned ? 300 : 200))
+    if (++PreviewFrame == (DormSite ? (Model.rivers.empty() ? 1000 : 1300) : Model.multi ? 400 : Model.planned ? 300 : 200))
         FPlatformMisc::RequestExit(false);
 }
 
@@ -599,7 +616,8 @@ void ASchoolWalker::TickBenchmark()
     if (FScreenshotRequest::IsScreenshotRequested())
         return;
     constexpr int32 FramesPerView = 640;
-    if (PreviewFrame>=FramesPerView*(DormSite ? 4 : Model.multi ? 3 : 2))
+    const int32 Views=DormSite ? (Model.rivers.empty() ? 4 : 6) : Model.multi ? 3 : 2;
+    if (PreviewFrame>=FramesPerView*Views)
     {
         TickTraversal();
         return;
@@ -607,7 +625,7 @@ void ASchoolWalker::TickBenchmark()
     const int32 Route=PreviewFrame/FramesPerView;
     const bool bHall = Route==1;
     const int32 Frame = PreviewFrame % FramesPerView;
-    const TCHAR* Names[]={TEXT("Class"),TEXT("Hall"),TEXT("Campus"),TEXT("Dorm")};
+    const TCHAR* Names[]={TEXT("Class"),TEXT("Hall"),TEXT("Campus"),TEXT("Dorm"),TEXT("West"),TEXT("East")};
     const TCHAR* View=Names[Route];
     const double Now = FPlatformTime::Seconds();
     if (Frame > 270 && Frame <= 630)
@@ -632,8 +650,11 @@ void ASchoolWalker::TickBenchmark()
     Model.pitch = bHall ? .06f : .11f;
     if (Route==2)
     {
-        Model.x=Model.spawnX; Model.y=Model.spawnY+Travel*19.f;
-        Model.yaw=FMath::DegreesToRadians(Model.spawnYaw)+Travel*.5f;
+        // Keep the original V0.3.3 outdoor route when benchmarking the new campus.
+        const bool Original=Model.rivers.empty();
+        Model.x=Original ? Model.spawnX : -8.f;
+        Model.y=(Original ? Model.spawnY : -38.f)+Travel*19.f;
+        Model.yaw=FMath::DegreesToRadians(Original ? Model.spawnYaw : 18.f)+Travel*.5f;
     }
     else if (Route==3)
     {
@@ -648,6 +669,12 @@ void ASchoolWalker::TickBenchmark()
                 break;
             }
     }
+    else if (Route>=4)
+    {
+        Model.x=(Route==4 ? -70.f : 54.5f)+(Travel-.5f)*8.f;
+        Model.y=Route==4 ? -39.9f : 20.1f;
+        Model.pitch=-.18f;
+    }
     else if (Model.multi) PlaceView(1);
     UpdateEyes();
     UpdateZones();
@@ -658,10 +685,10 @@ void ASchoolWalker::TickBenchmark()
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
             FPaths::ProjectDir() / TEXT("Preview") / Name), false, false, false);
     }
-    if (++PreviewFrame == FramesPerView * (DormSite ? 4 : Model.multi ? 3 : 2))
+    if (++PreviewFrame == FramesPerView * Views)
     {
         if (!Model.streaming) FPlatformMisc::RequestExit(false);
-        else PreviewFrame=FramesPerView*4;
+        else PreviewFrame=FramesPerView*6;
     }
 }
 
@@ -669,7 +696,7 @@ void ASchoolWalker::TickBenchmark()
 // in the timing, but exclude the initial camera cut and shader warm-up.
 void ASchoolWalker::TickTraversal()
 {
-    const int32 Frame=PreviewFrame-4*640;
+    const int32 Frame=PreviewFrame-6*640;
     constexpr int32 Warmup=300, Samples=1800;
     const double Now=FPlatformTime::Seconds();
     if (Frame==Warmup)

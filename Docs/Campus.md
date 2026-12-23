@@ -1,6 +1,6 @@
 # V0.3.3 校园布局与分区加载
 
-从 [Data/campus.json](../Data/campus.json) 开始。当前布局有 12 栋教学楼和 12 栋学生公寓。沿主路往前走到岔路，直行是 A1，右侧支路尽头是 D1，左侧是 D2。靠近房门或窗户按 **E**，按 **R** 可返回出生点。左上角显示楼栋编号、楼层和房间号。
+从 [Data/campus.json](../Data/campus.json) 开始。当前布局有 12 栋教学楼和 12 栋学生公寓。V0.4.1 的起点在[西河桥头](Rivers.md)，过桥后沿横向道路走到中央主路，转向北方可到 A1。也可查看 [V0.3.3 原布局](../Data/examples/campus_v033.json)。靠近房门或窗户按 **E**，按 **R** 可返回出生点。左上角显示楼栋编号、楼层和房间号。
 
 ## 近景与远景
 
@@ -66,7 +66,7 @@
 
 修改了教学楼模板时，先依次运行 `.\UE5.bat Art` 和 `.\UE5.bat Import`，再执行上面三步。Campus 会调用 Python、Blender 和 UE，重建场地、宿舍和关卡。若只想检查配置和生成中间文件，可执行 `python Tools/campus.py`。配置错误时优先检查编号、建筑及入口是否重叠、是否越界、出生点是否离建筑太近。
 
-**独立版**　JSON 在生成时读取。改动后需重新执行 `.\UE5.bat Package` 才能更新 `Build/UE-Win64-v0.3.3/Windows/ASchool.exe`。需要压缩包时再运行 `python Tools/package_ue.py`。根目录的 ASchool.exe 仅供单楼预览。
+**独立版**　JSON 在生成时读取。改动后需重新执行 `.\UE5.bat Package` 才能更新 `Build/UE-Win64-v0.4.2/Windows/ASchool.exe`。需要压缩包时再运行 `python Tools/package_ue.py`。根目录的 ASchool.exe 仅供单楼预览。
 
 ## 检查与性能
 
@@ -94,7 +94,7 @@
 
 先前直接替换远景的版本在同一路线上平均 5.21 毫秒，加入窗户渐变和更精细的外壳后为 5.39 毫秒。以上为各一次短程测量，不能代表冷启动、长时间游玩或其他分辨率的表现。
 
-打包后执行 `powershell.exe -NoProfile -File Tools/profile_campus.ps1 -Rounds 2` 可复测。脚本先在宿舍开门开窗，离开并确认子关卡被卸载，再返回检测门窗实例位置与状态。随后交替运行两种加载模式。日志和摘要保存在 `Build/Logs/Campus033/`。
+打包后执行 `powershell.exe -NoProfile -File Tools/profile_campus.ps1 -Rounds 2` 可复测。脚本先在宿舍开门开窗，离开并确认子关卡被卸载，再返回检测门窗实例位置与状态。随后交替运行两种加载模式。V0.4.1 新增两处河流视角，日志和摘要保存在 `Build/Logs/Campus042/`。
 
 ## V0.3.2 双楼样板历史数据
 

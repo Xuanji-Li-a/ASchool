@@ -2,8 +2,8 @@
 param([ValidateRange(1,5)][int]$Rounds=1)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$game="$root\Build\UE-Win64-v0.3.3\Windows"
-$logs="$root\Build\Logs\Campus033"
+$game="$root\Build\UE-Win64-v0.4.2\Windows"
+$logs="$root\Build\Logs\Campus042"
 if (!(Test-Path "$game\ASchool.exe")) {throw 'Run UE5.bat Package first.'}
 New-Item -ItemType Directory -Force $logs,"$game\ASchool\Preview" | Out-Null
 function Invoke-CampusRun {
@@ -24,7 +24,7 @@ function Invoke-CampusRun {
         Write-Host 'PASS: unload and reload, door/window restoration'
         return
     }
-    $stats=Select-String -Path $log -Pattern 'ASchoolBench (Class|Hall|Campus|Dorm|Avenue):|ASchoolStream all='
+    $stats=Select-String -Path $log -Pattern 'ASchoolBench (Class|Hall|Campus|Dorm|West|East|Avenue):|ASchoolStream all='
     if ($stats.Count -lt 5 -or !($stats[-1].Line -match 'errors=0 ')) {throw "Incomplete measurements: $log"}
     foreach ($match in $stats) {
         $line=$match.Line -replace '^.*Display: ',''

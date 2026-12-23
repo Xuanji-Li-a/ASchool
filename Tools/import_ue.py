@@ -67,7 +67,7 @@ def make_material(key,desc,images):
     if key=='Glass':
         asset.set_editor_property("blend_mode",ue.BlendMode.BLEND_TRANSLUCENT)
         asset.set_editor_property("translucency_lighting_mode",ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
-    if key.startswith('Leaf'):
+    if key.startswith('Leaf') or key in ('Rush','Sedge','Reed'):
         asset.set_editor_property("two_sided",True)
     def node(typ,y,**values):
         expr=MAT.create_material_expression(asset,typ,-510,y)
@@ -88,7 +88,41 @@ def make_material(key,desc,images):
     col=desc['tint']
     rgb=[(int(col[i:i+2],16)/255)**2.2 for i in [0,2,4]]
     tex=desc['texture']
-    if key in ('Terrazzo','Ceiling'):
+    if key in ('River','Lake'):
+        lake=key=='Lake'
+        # Two independently moving tangent-space waves. Retain the opaque
+        # reflection path and avoid an extra scene capture per channel.
+        def wave(y,scale,speed,drift):
+            uv=node(ue.MaterialExpressionTextureCoordinate,y,u_tiling=scale,v_tiling=scale)
+            pan=node(ue.MaterialExpressionPanner,y+60,speed_x=speed,speed_y=drift)
+            wire(uv,'',pan,'Coordinate')
+            bump=sample('N_River',y+130,'NORMAL')
+            wire(pan,'',bump,'UVs')
+            return bump
+        def mix(a,b,alpha,y):
+            lerp=node(ue.MaterialExpressionLinearInterpolate,y)
+            wire(a,'',lerp,'A')
+            wire(b,'',lerp,'B')
+            wire(alpha,'',lerp,'Alpha')
+            return lerp
+        def tint(rgb,y):
+            return node(ue.MaterialExpressionConstant3Vector,y,constant=ue.LinearColor(*rgb,1))
+        normal=node(ue.MaterialExpressionNormalize,720)
+        blend=node(ue.MaterialExpressionLinearInterpolate,650,const_alpha=.42)
+        wire(wave(140,.8 if lake else 1.,-.017 if lake else -.056,.009),'RGB',blend,'A')
+        wire(wave(380,1.64 if lake else 1.85,.011 if lake else -.031,-.016),'RGB',blend,'B')
+        wire(blend,'',normal,'')
+        plug(normal,'NORMAL')
+        data=node(ue.MaterialExpressionTextureCoordinate,-890,coordinate_index=1)
+        depth=node(ue.MaterialExpressionComponentMask,-810,r=True,g=False,b=False,a=False)
+        wire(data,'',depth,'')
+        shallows=(.106,.225,.142) if lake else (.097,.219,.157)
+        deep=(.008,.048,.057) if lake else (.008,.051,.064)
+        plug(mix(tint(shallows,-725),tint(deep,-610),depth,-490),'BASE_COLOR')
+        fresnel=node(ue.MaterialExpressionFresnel,-375,exponent=3.2,base_reflect_fraction=.025)
+        plug(mix(tint((.002,.012,.013),-240),tint((.145,.238,.325),-120),fresnel,-60),'EMISSIVE_COLOR')
+        scalar(.64,'SPECULAR',830)
+    elif key in ('Terrazzo','Ceiling'):
         uv=node(ue.MaterialExpressionTextureCoordinate,580,coordinate_index=1)
         mask=sample('R_Contact',730,'MASKS')
         wire(uv,'',mask,'UVs')

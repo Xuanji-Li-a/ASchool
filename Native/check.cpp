@@ -115,6 +115,33 @@ static void checkPlan()
 static void checkCampus()
 {
     require(world.sites.size()>1,"campus sites");
+    require(world.moveTo(world.x,world.y),"initial spawn");
+    int crossed=0;
+    for (const auto& river:world.rivers)
+        for (const auto& d:river.bridges)
+        {
+            auto pt=[&](float u,float v){
+                u+=d.along; v+=d.across;
+                return d.axis ? Point{v,u} : Point{u,v};
+            };
+            Point start=pt(-d.span/2-.2f,0),end=pt(d.span/2+.2f,0),middle=pt(0,0);
+            world.z=0;
+            require(world.moveTo(start.x,start.y),"bridge approach");
+            go(end.x,end.y);
+            go(middle.x,middle.y);
+            require(world.inChannel(middle.x,middle.y),"water under deck");
+            for (int side:{-1,1})
+            {
+                auto rail=pt(0,side*(d.breadth/2-.11f));
+                require(!world.moveTo(rail.x,rail.y),"guardrail");
+                auto water=pt(0,side*(d.breadth/2+1.f));
+                if (world.inChannel(water.x,water.y))
+                    require(!world.moveTo(water.x,water.y),"no walking on water");
+            }
+            ++crossed;
+        }
+    std::cout << world.rivers.size() << " rivers, " << crossed << " bridge crossings OK\n";
+    world.reset();
     if (world.sites.size()>=3 && world.sites[1].id=="A1" && world.sites[2].id=="D1"
         && world.sites[1].x==-8 && world.sites[1].y==16 && world.sites[2].x==33
         && world.sites[2].y==-12 && world.sites[2].angle==90 && world.sites[1].angle==0

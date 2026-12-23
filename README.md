@@ -1,6 +1,8 @@
-# ASchool V0.3.3 · 校园分区加载
+# ASchool V0.4.2 · 变宽河道与东湖
 
-默认 UE 场景包含 12 栋四层教学楼和 12 栋三层学生公寓，共 636 间房。沿主路直行可到 A1，右转走支路到 D1，左转到 D2。远处显示简化外观，接近时异步加载完整楼栋。尺寸与布置均为性能测试样板，未使用学校实测资料。保留 V0.3.2 的低鼠标灵敏度。
+默认 UE 场景包含 12 栋四层教学楼和 12 栋三层学生公寓，共 636 间房。两条河贯穿校园，道路跨河处生成 10 座桥。起点在西河桥头，沿横向道路向东，跨过两条河后走到路尽头即可看到东湖。远处显示简化外观，接近时异步加载完整楼栋。校园尺寸与水系均为示例布局，尚未使用学校实测资料。
+
+**[河湖配置教程](Docs/Rivers.md)** · [当前布局](Data/campus.json) · [V0.4.1 等宽双河](Data/examples/campus_v041.json) · [V0.3.3 无河布局](Data/examples/campus_v033.json)
 
 **[校园配置教程](Docs/Campus.md)** · [楼栋位置、朝向和高度](Data/campus.json) · [宿舍参数](Data/dorm_01.json)
 
@@ -14,7 +16,7 @@
 |---|---|---|
 | V0.3.1 | 按楼层配置房间、走廊、隔墙和门洞 | [教学楼布局](Data/examples/teaching_v031.json) |
 | V0.3.2 | 多栋建筑的位置、朝向、标高和楼体高度，新增四人宿舍 | [双楼布局](Data/examples/campus_v032.json) |
-| V0.3.3 | 24 栋建筑分区加载、远景外壳、窗户渐变与性能对照测试 | [当前布局](Data/campus.json) · [测试数据](Docs/Campus.md) |
+| V0.3.3 | 24 栋建筑分区加载、远景外壳、窗户渐变与性能对照测试 | [无河布局](Data/examples/campus_v033.json) · [测试数据](Docs/Campus.md) |
 
 旧版示例用于复现布局，加载与渲染使用当前版本的实现。
 
@@ -45,7 +47,7 @@ python -m pip install numpy pillow
 
 ## UE 5.6.1 试玩
 
-**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.3.3/Windows/ASchool.exe`。也可将 `Releases/ASchool-UE5-V0.3.3-Win64.zip` 完整解压到新目录，再运行其中的 ASchool.exe。首次运行需要几秒加载着色器，可能短暂只看到天空。
+**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.4.2/Windows/ASchool.exe`。也可运行 `python Tools/package_ue.py` 制作便携压缩包。首次运行需要几秒加载着色器，可能短暂只看到天空。
 
 默认上限为 60 FPS，按 F8 依次切换 90 FPS、不限帧和 60 FPS。底部提示显示的是上限。笔记本长时间游玩建议保持 60 FPS。要看实际帧率，可在开发版游戏控制台输入 `stat fps`。
 
