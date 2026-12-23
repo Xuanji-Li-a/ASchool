@@ -262,22 +262,10 @@ struct Renderer
             loc = std::to_wstring(f) + L"F   /   ";
             if (std::abs(world.x) > world.a)
                 loc += L"楼梯间";
-            else if (std::abs(world.x) < world.a - 2 * std::abs(world.rooms.front().x + world.a) *
-                                                       (world.rooms.size() / world.floors / 4) ||
-                     std::abs(world.y) < world.c)
-                loc += L"走廊";
+            else if (const auto *room = world.roomAt(world.x, world.y, world.z))
+                loc += std::to_wstring(room->number) + L" 房间";
             else
-            {
-                float dist = 100.f;
-                int no = 0;
-                for (auto &r : world.rooms)
-                    if (r.number / 100 == f && world.y * r.y > 0 && std::abs(world.x - r.x) < dist)
-                    {
-                        no = r.number;
-                        dist = std::abs(world.x - r.x);
-                    }
-                loc += std::to_wstring(no) + L" 教室";
-            }
+                loc += L"走廊";
         }
         std::wstring prompt;
         if (k >= 0)
@@ -563,8 +551,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
                 GetCursorPos(&p);
                 auto mid = middle(win);
                 SetCursorPos(mid.x, mid.y);
-                world.yaw += (p.x - mid.x) * .0022f;
-                world.pitch = std::clamp(world.pitch - (p.y - mid.y) * .0022f, -1.44f, 1.44f);
+                world.yaw += (p.x - mid.x) * campus::lookSensitivity;
+                world.pitch = std::clamp(world.pitch - (p.y - mid.y) * campus::lookSensitivity, -1.44f, 1.44f);
                 auto down = [](int k) { return (GetAsyncKeyState(k) & 0x8000) ? 1.f : 0.f; };
                 world.walk(down('W') - down('S'), down('D') - down('A'), dt * (down(VK_SHIFT) ? 5.0f : 2.7f),
                            dt);

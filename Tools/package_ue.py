@@ -3,15 +3,17 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
-game = root/'Build/UE-Win64-v0.2/Windows'
-archive = root/'Releases/ASchool-UE5-V0.2-Win64.zip'
+game = root/'Build/UE-Win64-v0.3.3/Windows'
+archive = root/'Releases/ASchool-UE5-V0.3.3-Win64.zip'
 prefix = 'ASchool-UE5/'
-readme = """ASchool V0.2  第一教学楼
+readme = """ASchool V0.3.3  校园分区加载试玩版
 
 完整解压后运行本目录的 ASchool.exe。需要 Windows x64、DX12 和支持 SM6 的显卡。
 WASD 移动，Shift 快走，鼠标转头，E 开关门窗，R 回到入口，H 切换提示，Esc 退出。
 F8 切换 60 帧、90 帧、不限帧。默认 60 帧，每次启动时重置。
-进入门厅后向左右转，走廊两端是楼梯。首次运行可能需要等待着色器加载。
+沿主路前往 A1 教学楼，在岔路右转可到 D1 学生公寓，左转可到 D2。楼梯在走廊两端。
+24 栋楼可进入，走近后自动加载室内。离开再返回时门窗保留开关状态，退出游戏后重置。
+沿用低鼠标灵敏度。首次启动可能需要等待着色器加载。
 """
 
 

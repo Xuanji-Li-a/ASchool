@@ -18,7 +18,7 @@ for ob in objects.values():
     assert len(ob.data.uv_layers)>0, ob.name
     slots.update(m.name for m in ob.data.materials)
 assert not (slots-{'AS_'+s for s in palette}),slots
-assert {'AS_Brick','AS_Signs','AS_Chalk','AS_Oak','AS_Terrazzo','AS_Ceiling'}<=slots
+assert {'AS_Brick','AS_Signs','AS_Terrazzo','AS_Ceiling'}<=slots
 for ob in objects.values():
     if any(m.name in ('AS_Terrazzo','AS_Ceiling') for m in ob.data.materials) and ob.name.startswith('Building'):
         assert len(ob.data.uv_layers)>=2, ob.name

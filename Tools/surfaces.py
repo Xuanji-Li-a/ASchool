@@ -6,7 +6,10 @@ from PIL import Image, ImageFont, ImageDraw
 from generate import School, ROOT, DEFAULT
 import json
 
-ART = ROOT / 'Art'
+import sys
+from campus import DORM, Dorm, read
+residence = '--residence' in sys.argv
+ART = ROOT / 'Art' / ('Residence' if residence else '')
 TEX = ART / 'Surfaces'
 SIZE = 1024
 Y, X = np.mgrid[:SIZE, :SIZE].astype(np.float32) / SIZE
@@ -66,18 +69,19 @@ def stone(name, count_x, count_y, color, mortar, gap, stagger, contrast, roughne
 
 
 def light_atlas(school):
-    """UV1 atlas, one 1024 x 512 contact mask per floor and one shared ceiling."""
-    rows = 2**math.ceil(math.log2((school.f+1)/2))
+    """UV1 atlas. Give each floor its own ceiling when fixture layouts differ."""
+    count = school.f*2 if school.plans else school.f+1
+    rows = 2**math.ceil(math.log2(count/2))
     atlas = np.ones((rows*512, 2048), np.float32)
     # One metre of padding separates adjacent islands at lower mip levels.
     sx, sy = 512/(school.a+1), 256/(school.b+1)
-    for level in range(school.f+1):
+    for level in range(count):
         u, v = (level%2)*1024, (level//2)*512
         tile = atlas[v:v+512,u:u+1024]
-        ceiling = level == school.f
+        ceiling = level >= school.f
         if ceiling:
             tile.fill(.13)
-        base = 0 if ceiling else level*school.h
+        base = (level%school.f)*school.h
         def stamp(x,y,w,d,blur,power):
             px,py = 512+x*sx,256-y*sy
             rx,ry = (w/2+blur*3)*sx,(d/2+blur*3)*sy
@@ -108,7 +112,7 @@ def light_atlas(school):
 
 def main():
     TEX.mkdir(parents=True,exist_ok=True)
-    school = School(json.loads(DEFAULT.read_text(encoding='utf-8-sig'))).build()
+    school = Dorm(read(DORM)).build() if residence else School(json.loads(DEFAULT.read_text(encoding='utf-8-sig'))).build()
     light_atlas(school)
     stone("Brick",10,32,[156,84,60],[172,159,142],3,.5,9,.76)
     stone("Pavers",4,8,[174,170,159],[103,100,91],2,.5,4,.72)

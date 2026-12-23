@@ -26,3 +26,10 @@ __pycache__/
 # Keep the collision snapshot paired with the checked-in UE level.
 /Content/Generated/*.scene
 !/Content/Generated/teaching_01_ue.scene
+!/Content/Generated/campus_ue.scene
+
+# Retired four-quadrant vegetation from the two-building generator.
+/Content/ASchool/Residence/Meshes/Campus_GroveSiteEN.uasset
+/Content/ASchool/Residence/Meshes/Campus_GroveSiteES.uasset
+/Content/ASchool/Residence/Meshes/Campus_GroveSiteWN.uasset
+/Content/ASchool/Residence/Meshes/Campus_GroveSiteWS.uasset

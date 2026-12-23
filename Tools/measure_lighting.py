@@ -19,5 +19,6 @@ def measure(folder, view):
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or ['Preview']:
-        for angle in ('Class', 'Hall'):
-            measure(Path(name), angle)
+        for angle in ('Class', 'Hall', 'Campus', 'Dorm'):
+            if angle in ('Class','Hall') or (Path(name)/f'Bench_{angle}_180.png').exists():
+                measure(Path(name), angle)

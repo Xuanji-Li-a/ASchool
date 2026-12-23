@@ -1,0 +1,7 @@
+{
+  "spawn": [-8, -38, 18],
+  "buildings": [
+    {"id":"A1", "type":"teaching", "position":[-8,16,0], "rotation":0, "height":14.4},
+    {"id":"D1", "type":"dorm", "position":[33,-12,0.72], "rotation":90, "height":10.2}
+  ]
+}

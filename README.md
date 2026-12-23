@@ -1,6 +1,22 @@
-# ASchool V0.2 · 第一教学楼
+# ASchool V0.3.3 · 校园分区加载
 
-这是可修改的校园建筑样板。默认四层，地面入口贯穿前后，两侧各一座折返楼梯，每层八间教室。学校实拍和实测资料尚未录入，当前尺寸、门窗、材质与家具均为示例。
+默认 UE 场景包含 12 栋四层教学楼和 12 栋三层学生公寓，共 636 间房。沿主路直行可到 A1，右转走支路到 D1，左转到 D2。远处显示简化外观，接近时异步加载完整楼栋。尺寸与布置均为性能测试样板，未使用学校实测资料。保留 V0.3.2 的低鼠标灵敏度。
+
+**[校园配置教程](Docs/Campus.md)** · [楼栋位置、朝向和高度](Data/campus.json) · [宿舍参数](Data/dorm_01.json)
+
+**[UE5 七天上手指南](Docs/UE5-Start.md)** · **[逐层配置教程](Docs/FloorPlans.md)** · [当前 JSON](Data/teaching_01.json) · [V0.2 兼容示例](Data/examples/teaching_v02.json)
+
+只查看布局时，运行 `python Tools/floorplan.py` 并打开 `Preview/FloorPlan.html`。此步骤仅依赖 Python 标准库。
+
+## 0.3 系列
+
+| 版本 | 主要变化 | 示例 |
+|---|---|---|
+| V0.3.1 | 按楼层配置房间、走廊、隔墙和门洞 | [教学楼布局](Data/examples/teaching_v031.json) |
+| V0.3.2 | 多栋建筑的位置、朝向、标高和楼体高度，新增四人宿舍 | [双楼布局](Data/examples/campus_v032.json) |
+| V0.3.3 | 24 栋建筑分区加载、远景外壳、窗户渐变与性能对照测试 | [当前布局](Data/campus.json) · [测试数据](Docs/Campus.md) |
+
+旧版示例用于复现布局，加载与渲染使用当前版本的实现。
 
 ## 从 GitHub 克隆后启动
 
@@ -13,7 +29,7 @@
 .\UE5.bat Play
 ```
 
-如未识别引擎，请先设置 `$env:ASCHOOL_UE`，指向含有 Engine 子目录的 UE 5.6 安装目录。首次编译会自动生成解决方案。地图、网格、材质、贴图和匹配的 `Content/Generated/teaching_01_ue.scene` 已随工程提交，直接运行无需 Blender。
+如未识别引擎，请先设置 `$env:ASCHOOL_UE`，指向含有 Engine 子目录的 UE 5.6 安装目录。首次编译会自动生成解决方案。工作区有完整的 Content 目录及 `Content/Generated/campus_ue.scene` 时，直接运行无需 Blender。
 
 修改 [教学楼配置](Data/teaching_01.json) 后，先安装 Blender 4.5 LTS，设置 `$env:ASCHOOL_BLENDER` 为 blender.exe 的完整路径。生成中文标牌需要 Windows 微软雅黑字体。然后运行下列命令。
 
@@ -21,18 +37,19 @@
 python -m pip install numpy pillow
 .\UE5.bat Art
 .\UE5.bat Import
+.\UE5.bat Campus
 .\UE5.bat Verify
 ```
 
-提交布局变更时将 JSON、生成的 UE 资产与碰撞快照一起提交。`Art/`、`Preview/`、`Build/` 和 `Releases/` 是本地输出目录，不随 Git 同步。根目录的 ASchool.exe 是可选的原生原型，由 Build.bat 生成。
+只修改校园或宿舍时，可跳过 Art 和 Import，从 Campus 开始。提交布局变更时将 JSON、生成的 UE 资产与碰撞快照一起提交。`Art/`、`Preview/`、`Build/` 和 `Releases/` 是本地输出目录，不随 Git 同步。根目录的 ASchool.exe 是单楼原生原型，由 Build.bat 生成。
 
 ## UE 5.6.1 试玩
 
-**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.2/Windows/ASchool.exe`。也可将 `Releases/ASchool-UE5-V0.2-Win64.zip` 完整解压到新目录，再运行其中的 ASchool.exe。首次运行需要几秒加载着色器，可能短暂只看到天空。
+**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.3.3/Windows/ASchool.exe`。也可将 `Releases/ASchool-UE5-V0.3.3-Win64.zip` 完整解压到新目录，再运行其中的 ASchool.exe。首次运行需要几秒加载着色器，可能短暂只看到天空。
 
 默认上限为 60 FPS，按 F8 依次切换 90 FPS、不限帧和 60 FPS。底部提示显示的是上限。笔记本长时间游玩建议保持 60 FPS。要看实际帧率，可在开发版游戏控制台输入 `stat fps`。
 
-本机双击 [PlayUE5.bat](PlayUE5.bat) 进入第一人称游戏。编辑场景时运行 `.\UE5.bat Editor`，按播放后会出现可操作的门窗、室内灯光和 HUD。UE 地图为 [Teaching01](Content/ASchool/Generated/Teaching01.umap)。
+本机双击 [PlayUE5.bat](PlayUE5.bat) 进入第一人称游戏。编辑场景时运行 `.\UE5.bat Editor`，按播放后会出现可操作的门窗、室内灯光和 HUD。默认地图为 [Campus](Content/ASchool/Campus/Campus.umap)，保留单楼地图 [Teaching01](Content/ASchool/Generated/Teaching01.umap)。
 
 WASD 移动，鼠标转头，Shift 快走，E 操作门窗，H 切换提示，R 返回入口，Esc 退出独立游戏窗口。沿步道进入门厅，左右转到走廊，靠近教室门后看向门板并按 E。两侧楼梯可通往四楼。
 
@@ -78,13 +95,14 @@ WASD 移动，鼠标转头，Shift 快走，E 操作门窗，H 切换提示，R 
 | name | 第一教学楼 | 1～12 个字符，不能含空白 |
 | floors | 4 | 1～8 层 |
 | floor_height | 3.6 | 3.3～4.2 米 |
-| rooms_per_wing | 2 | 1～4，走廊前后各分左右两翼。每层房间数为此数乘 4 |
+| rooms_per_wing | 2 | 1～4，走廊前后各分左右两翼。标准层房间数为此数乘 4 |
 | room_width / room_depth | 8.4 / 7.6 | 7～11 米 / 6.8～10 米 |
 | corridor_width / lobby_width | 5 / 5.6 | 4.8～6 米 / 4～8 米 |
 | desk_rows / desk_columns | 5 / 6 | 1～7 排 / 1～8 列，还需符合净空限制 |
-| overrides | 101、203 | 仅覆盖指定房间的桌椅排数或列数 |
+| overrides | 101 | 覆盖标准层指定房间的桌椅排数或列数 |
+| floor_plans | 2、3 | 自定义楼层配置，包含 rooms、corridors、walls |
 
-房号从正门一侧的左端开始，沿走廊向右递增，再从后门一侧左端继续编号。单层四间时只有 101 至 104，需要删除 203 覆盖项。没有特殊教室时将 overrides 设为 `{}`。桌椅太密会自动拒绝，减少排数或列数即可。
+标准层房号从正门一侧的左端开始，沿走廊向右递增，再从后门一侧左端继续编号。自定义层的房号由 JSON 指定。减少楼层数时请同步删除超出范围的 floor_plans 和 overrides 项。桌椅太密会自动拒绝，减少排数或列数即可。
 
 ## 开发环境检查
 
@@ -119,24 +137,27 @@ python Tools/test_config.py -v
 | 命令 | 功能 |
 |---|---|
 | `.\UE5.bat Check` | 列出解释器、编译器、Blender、UE 和关卡状态 |
+| `.\UE5.bat Plan` | 检查楼层配置，输出可交互的 Preview/FloorPlan.html |
 | `.\UE5.bat Art` | 从当前 JSON 重建碰撞数据、贴图、FBX、Blender 场景和预览，再回读检查。修改这些生成物前请另存副本 |
 | `.\UE5.bat Build` | 生成项目文件，构建 Development Editor Win64，限制三个并行编译任务 |
 | `.\UE5.bat Import` | 自动执行 Build，再调用编辑器内的 Tools/import_ue.py 导入资产、生成材质和关卡 |
+| `.\UE5.bat Campus` | 读取校园 JSON，生成宿舍、台阶和道路，复用教学楼资产，组装校园并同步碰撞 |
 | `.\UE5.bat Verify` | 使用 NullRHI 检查游戏模式能否读到建筑和房间。此命令不测渲染 |
-| `.\UE5.bat Capture` | 使用游戏模式在 Preview 目录下生成外景和教室实机截图 |
-| `.\UE5.bat Bench` | 在 1600×900 离屏游戏模式下运行教室和走廊路线，关闭垂直同步与帧率上限。修改 C++ 后先执行 Build |
+| `.\UE5.bat Capture` | 在 Preview 目录生成校园全景、两栋楼外景、教室、支廊和宿舍实机截图 |
+| `.\UE5.bat Bench` | 在 1600×900 离屏游戏模式下运行教室、走廊、室外、宿舍和西侧道路路线，关闭垂直同步与帧率上限。修改 C++ 后先执行 Build |
+| `.\Tools\profile_campus.ps1 -Rounds 2` | 打包后验证门窗状态恢复，对比分区与全量加载，保存到 Build/Logs/Campus033 |
 | `python Tools/measure_lighting.py` | 分析 Bench 生成的固定视角截图，比较相隔 20 帧的四张图的亮度变化 |
-| `.\UE5.bat Editor` | 打开导入后的教学楼地图 |
+| `.\UE5.bat Editor` | 打开校园地图 |
 | `.\UE5.bat Play` | 通过 UnrealEditor 的游戏模式运行地图，窗口 1600 × 900 |
-| `.\UE5.bat Package` | 编译并打包 Win64 开发版到 Build/UE-Win64-v0.2/Windows。复制时保留整个 Windows 文件夹 |
+| `.\UE5.bat Package` | 编译并打包 Win64 开发版到 Build/UE-Win64-v0.3.3/Windows。复制时保留整个 Windows 文件夹 |
 | `python Tools/package_ue.py` | 生成可分发的 Win64 ZIP，排除调试符号、日志和本地配置，校验 CRC |
 
-首次导入前保持编辑器关闭，执行 Import。后续变更 JSON 时先执行 Art，再执行 Import。自动生成区域为 `/Game/ASchool/Generated`，其中带 ASchoolGenerated 标签的对象会被重建。脚本会校验四个定位点，自动将 Blender 的米制坐标对齐 UE 的厘米制坐标。导入成功后在 Saved/ASchoolImport.json 写入统计并把默认地图从 Entry 切换到 Teaching01。若尚未生成地图，Entry 保留简模回退功能。
+重新生成前关闭编辑器。教学楼资产位于 `/Game/ASchool/Generated`，宿舍和场地资产位于 `/Game/ASchool/Residence`。脚本通过四个定位点校准 Blender 与 UE 的坐标，更新带 ASchoolGenerated 标签的对象。导入报告分别在 Saved/ASchoolImport.json 与 Saved/ASchoolCampus.json。
 
-本机使用 UE 5.6.1 和 DX12。V0.2 使用太阳级联阴影、天空光、屏幕空间反射和环境光遮蔽，关闭 Lumen、虚拟阴影贴图和网格距离场。用于固定日间场景。教室减少到四盏矩形光源，按距离渐变。走廊同层灯保持开启，换层时平滑交接。32 间教室共用原型的通行逻辑。16 GB 内存环境建议关闭其他大型编辑器。
+本机使用 UE 5.6.1 和 DX12。采用太阳级联阴影、天空光、屏幕空间反射和环境光遮蔽，关闭 Lumen、虚拟阴影贴图和网格距离场。标准教室有四盏矩形光源，自定义房间按尺寸布灯。走廊和室内灯随距离和楼层渐变。16 GB 内存环境建议关闭其他大型编辑器。
 
-地面接触阴影与天花板灯晕由 `Tools/surfaces.py` 根据 JSON 布局近似生成到 `R_Contact.png`，通过第二套 UV 映射。它们不会跟随手动移动的桌椅或灯具变化。修改布局后重跑 Art 和 Import。窗外反光可能随视角变化。首次编译着色器时可能短暂卡顿。
+地面接触阴影与天花板灯晕由 `Tools/surfaces.py` 根据 JSON 布局近似生成到 `R_Contact.png`，通过第二套 UV 映射。它们不会跟随手动移动的桌椅或灯具变化。修改教学楼布局后重跑 Art、Import 和 Campus。窗外反光可能随视角变化。首次编译着色器时可能短暂卡顿。
 
 ## 当前边界
 
-V0.2 是单栋矩形样板，按整栋加载，包含基础碰撞和简化的开关状态。窗户打开时隐藏玻璃。门窗状态不跨进程保存。暂未加入校区山水、真实校园测绘、多人、NPC 或全校分区加载。首次实测建议记录层高、教室宽深、走廊净宽、每翼房间数、楼梯位置和一张带尺寸标注的楼层简图。
+V0.3.3 按楼栋加载近景模型，碰撞数据、门窗状态、远景外壳和场地常驻。编辑器未运行游戏时看到的是简化外观。门窗状态不跨进程保存。暂未加入校区山水、真实校园测绘、多人或 NPC。首次实测建议记录层高、教室宽深、走廊净宽、每翼房间数、楼梯位置和一张带尺寸标注的楼层简图。

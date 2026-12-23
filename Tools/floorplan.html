@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASchool · 楼层平面图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#183638;font:15px "Microsoft YaHei",sans-serif}
+main{max-width:1160px;margin:auto;padding:3vh 3vw}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:25px;margin:6px 0}small{font:bold 12px monospace;letter-spacing:2px;color:#247565}
+button{font:inherit;background:#fff;border:1px solid #cad7d1;border-radius:7px;padding:9px 17px;cursor:pointer;color:inherit}
+button[aria-pressed=true]{background:#17594f;color:white;border-color:#17594f}
+section{margin:18px 0;background:white;border:1px solid #dbe1db;border-radius:12px;overflow:hidden}
+svg{width:100%;max-height:65vh;display:block;cursor:crosshair}text{font:bold .58px sans-serif;fill:#163f3f;text-anchor:middle;dominant-baseline:middle}
+footer{padding:13px 18px;border-top:1px solid #dbe1db;font-size:14px}output{margin-left:auto;font:15px monospace}
+span:before{display:inline-block;content:'';height:11px;width:11px;margin-right:6px;background:var(--color);border-radius:2px}
+p{color:#486566;line-height:1.7}label{cursor:pointer}.off .furniture{display:none}
+</style>
+<main><header><div><small>ASCHOOL / 0.3.1</small><h1></h1></div><nav></nav></header>
+<section><svg id="map" role="img" aria-label="楼层平面图"></svg>
+<footer><span style="--color:#bde7dd">走廊</span><span style="--color:#f6eddb">房间</span>
+<span style="--color:#ee833c">门</span><span style="--color:#294948">墙</span>
+<label><input type="checkbox" checked> 桌椅</label><output>移动鼠标查看坐标</output></footer></section>
+<p>正门在图下方。中心为原点，向右为 +X，向上为 +Y，单位为米。楼梯只标出连接位置。点击房间查看边界，按 1–8 切换楼层。</p></main>
+<script>
+const building=/*DATA*/, {a,b,levels}=building, map=document.querySelector('svg');
+const out=document.querySelector('output'), heading=document.querySelector('h1');
+const colors={door:'#ee833c',wall:'#294948',glass:'#60b3d2',furniture:'#ddc49b'};
+map.setAttribute('viewBox',[-a-5.5,-b-2,2*a+11,2*b+4].join(' '));
+function draw(type,attrs,text=''){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',type);
+ for(const key in attrs)node.setAttribute(key,attrs[key]);
+ node.textContent=text;map.append(node);return node
+}
+function box(x,y,w,h,fill,style=''){
+ draw('rect',{x:x-w/2,y:-y-h/2,width:w,height:h,fill,class:style})
+}
+let current;
+function show(i){
+ if(!levels[i])return;
+ current=levels[i];map.replaceChildren();
+ heading.textContent=building.name+' · '+(i+1)+'F  /  '+current.rooms.length+' 间'+(current.custom?' · 自定义':' · 标准层');
+ document.querySelectorAll('button').forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j));
+ for(let x=-Math.floor(a);x<=a;x++)draw('path',{d:'M '+x+' '+(-b)+' v '+2*b,stroke:'#edf1ee','stroke-width':.02});
+ for(let y=-Math.floor(b);y<=b;y++)draw('path',{d:'M '+(-a)+' '+y+' h '+2*a,stroke:'#edf1ee','stroke-width':.02});
+ for(const [x,y,u,v] of current.halls)box((x+u)/2,(y+v)/2,u-x,v-y,'#bde7dd');
+ for(const [id,x,y,w,h] of current.rooms)box(x,y,w,h,'#f6eddb');
+ for(const [style,x,y,w,h] of current.boxes)box(x,y,Math.max(.14,w),Math.max(.14,h),colors[style],style);
+ for(const [id,x,y] of current.rooms){
+  box(x,y,2.15,.96,'#fffdfa');draw('text',{x,y:-y},id);
+ }
+ for(const s of [-1,1]){
+  box(s*(a+2.1),.5,4.2,7.2,'#e1e9e9');
+  draw('text',{x:s*(a+2.1),y:1.6},'楼梯');
+ }
+ draw('text',{x:0,y:b+1},i===0?'↑ 正门':'南');
+ draw('text',{x:0,y:-b-1},'北 ↑');
+ out.textContent='X ±'+a.toFixed(1)+'   Y ±'+b.toFixed(1)+' m';
+}
+function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())}
+map.onpointermove=e=>{let {x,y}=point(e);out.textContent='X '+x.toFixed(2)+'   Y '+(-y).toFixed(2)+' m'};
+map.onclick=e=>{
+ let p=point(e);
+ for(const [id,x,y,w,h] of current.rooms)if(Math.abs(p.x-x)<w/2&&Math.abs(-p.y-y)<h/2)
+  out.textContent=id+'  bounds ['+[x-w/2,y-h/2,x+w/2,y+h/2].map(t=>+t.toFixed(4)).join(', ')+']';
+};
+document.querySelector('input').onchange=e=>map.classList.toggle('off',!e.target.checked);
+levels.forEach((_,i)=>{let btn=document.createElement('button');btn.textContent=i+1+'F';btn.onclick=()=>show(i);document.querySelector('nav').append(btn)});
+document.onkeydown=e=>{if(/^[1-8]$/.test(e.key))show(Number(e.key)-1)};
+show(Math.max(0,levels.findIndex(l=>l.custom)));
+</script></html>

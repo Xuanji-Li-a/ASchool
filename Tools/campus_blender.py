@@ -8,8 +8,15 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from generate import DEFAULT, School
 
-src = School(json.loads(DEFAULT.read_text(encoding='utf-8-sig'))).build()
-art = root/'Art'
+import copy
+from campus import LAYOUT, prepare, read, foundation, ART
+residence = '--residence' in sys.argv
+if residence:
+    data=read(LAYOUT)
+    templates,yard=prepare(data)
+    src,art=templates['dorm'],ART
+else:
+    src,art=School(read(DEFAULT)).build(),root/'Art'
 atlas = json.loads((art/'labels.json').read_text(encoding='utf-8'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -94,23 +101,24 @@ class Part:
             mat=key
             uv=None
             if w>=2*src.a and d>=2*src.b and axes==(0,1) and key in ('Terrazzo','Stone'):
-                # The tops of slabs receive contact shadows. Undersides share a ceiling island.
+                # A slab's underside is the ceiling of the storey below it.
                 level = round((z+h/2)/src.h)
                 if face[0]==0 and z>0:
                     mat='Ceiling'
-                    level=src.f
+                    level=src.f+level-1 if src.plans else src.f
                 if mat in ('Ceiling','Terrazzo'):
-                    rows=2**math.ceil(math.log2((src.f+1)/2))
+                    rows=2**math.ceil(math.log2(src.f if src.plans else (src.f+1)/2))
                     self.contact[len(self.uv)]=[
                         ((level%2+.5+pts[k][0]/(2*src.a+2))/2,
                          1-(level//2+.5-pts[k][1]/(2*src.b+2))/rows) for k in face]
                 uv=[(pts[k][0]/mats[mat][-1],pts[k][1]/mats[mat][-1]) for k in face]
             elif sign and axes==(sign[0]-5,2):
                 mat="Signs"
-                i=atlas['names'].index(sign[1])
-                nx,ny=atlas['cols'],atlas['rows']
+                labels=sign[2] if len(sign)>2 else atlas
+                i=labels['names'].index(sign[1])
+                nx,ny=labels['cols'],labels['rows']
                 uv=[((i%nx+u)/nx,1-(i//nx+1-v)/ny) for u,v in ((0,0),(1,0),(1,1),(0,1))]
-            elif key=='Board' and axes==(0,2) and x<0 and z<src.h:
+            elif key=='Board' and max(w,d)>2 and axes==((0,2) if w>d else (1,2)):
                 mat='Chalk'
                 uv=[(0,0),(1,0),(1,1),(0,1)]
             elif mats[key][-1]:
@@ -151,7 +159,7 @@ class Part:
         mesh.update()
         obj=bpy.data.objects.new(name,mesh)
         sc.collection.objects.link(obj)
-        if not name.startswith(('Grove','Axis','Operable')):
+        if not name.startswith(('Grove','Axis','Operable','SiteGround','Interior','Far','Cover')):
             bevel=obj.modifiers.new('Soft edges','BEVEL')
             bevel.width=.006 if name.startswith('Room') else .011
             bevel.segments=2
@@ -165,6 +173,11 @@ parts=defaultdict(Part)
 mapping={1:'Pavers',2:'Brick',3:'Terrazzo',4:'Oak',6:'Glass',7:'Bulb',8:'Grass'}
 tones={'eee7d7':'Plaster','233e46':'Metal','46706c':'Trim','204b43':'Board',
        'c6bda9':'Stone','c99052':'Oak'}
+if residence:
+    for col,name in [('6e91ae','Denim'),('71948c','Sage'),('d6c6ab','Ivory')]:
+        tones[col]=name
+        mats[name]=(col,.86,0,0)
+    tones.update(efead9='Paper',faf5e7='Paper')
 for x,y,z,w,d,h,col,k,m,tag in src.items:
     level=max(1,min(src.f,1+int(z/src.h)))
     group='Building'+str(level)
@@ -186,11 +199,20 @@ for x,y,z,w,d,h,col,k,m,tag in src.items:
                 parts['GroveHedge'].foliage(x-w/2+.2+j*.25,y+offset,z+.21,.76,.7,.28)
     elif (z<-.02 and key!='Terrazzo') or abs(y)>src.b+3.2:
         group='Garden'
-    elif abs(y)>src.c and abs(x)>src.l and abs(x)<src.a and abs(y)<src.b-.3 and w<=src.w:
+    elif level in src.plans and abs(x)<=src.a and abs(y)<=src.b:
+        for room in src.plans[level].rooms:
+            a,b,u,v=room.rect
+            if a < x < u and b < y < v and w<=u-a and d<=v-b:
+                group=f"Room_{room.id}"
+                break
+    elif level not in src.plans and abs(y)>src.c and abs(x)>src.l and abs(x)<src.a and abs(y)<src.b-.3 and w<=src.w:
         i=int((abs(x)-src.l)/src.w)
         group=f"Room{level}_{'L' if x<0 else 'R'}{i}_{'A' if y<0 else 'B'}"
     elif abs(x)>src.a:
         group='StairLeft' if x<0 else 'StairRight'
+    if (residence and group.startswith('Room') and k in (0,1) and m!=7
+            and w<src.w-.1 and h<2.5 and src.c+.3<abs(y)<src.b-.22):
+        group='Interior'+str(level)
     part=parts[group]
     if key=='Bulb' and w>1:
         # Recessed twin diffusers with a powder-coated rim and a slim central divider.
@@ -220,8 +242,11 @@ for x,y,z,w,d,h,col,k,m,tag in src.items:
                 part.box(x+.083,y+.025,z+.039,.009,.16,.008,'Metal')
         if k==2:
             part.box(x-.40,y,z-.07,.045,.17,.25,'Brass')
-        if key=='Board':
+        if key=='Board' and w>d:
             side=1 if y>0 else -1
+            if level in src.plans:
+                side=1 if any(r.side=='south' and abs(r.line[1]+.2-y)<.01 and
+                              r.rect[0]<x<r.rect[2] for r in src.plans[level].rooms) else -1
             part.box(x,y,z+h/2+.21,1.16,.11,.12,'Paper')
             part.box(x-.48,y+side*.074,z+h/2+.21,.082,.046,.05,'Metal')
             for px in (x-w/6,x+w/6):
@@ -234,9 +259,13 @@ for x,y,z,w,d,h,col,k,m,tag in src.items:
             part.box(x,y,z-.39,w,.06,.09,'Metal')
 
 for num,x,y,z,_,_ in src.rooms:
-    part=parts[f'Building{int(num/100)}']
+    level=round(z/src.h)+1
+    if level in src.plans:
+        continue
+    part=parts[f'Building{level}']
     for s in (-1,1):
         part.box(x+s*(src.w/2-.10),y,z+.062,.045,src.d-.17,.125,'Metal')
+    if residence: continue
     part.box(x, y, z+src.h-.38,.055,2.55,.056,'Metal')
     part.box(x, y, z+src.h-.5,.36,.26,.15,'Paper')
     part.box(x, y-math.copysign(.135,y), z+src.h-.5,.108,.047,.081,'Metal')
@@ -246,6 +275,60 @@ for side in (-1,1):
     for x in (-src.a+.23,src.a-.23):
         parts['Roof'].box(x,side*(src.b+.50),src.h*src.f/2,.096,.105,src.h*src.f,'Metal')
     parts['Roof'].box(side*(src.l-.34),-src.b-.42,src.h*src.f/2+1.64,.055,.16,src.h*src.f-3.32,'Brass')
+
+if residence:
+    mats['DistantPane']=('405761',.34,.16,0)
+    # Share facade dimensions (including the entrance sign) with the detailed
+    # levels. Only the window infill needs to blend to reveal the interior.
+    for kind,block in templates.items():
+        shell=parts['Far'+kind.title()]
+        covers=parts['Cover'+kind.title()]
+        a,b,l,w,h=block.a,block.b,block.l,block.w,block.h
+        top=h*block.f
+        names=sorted({item[-1] for item in block.items if item[7] in (5,6)})
+        label_info=dict(names=names,cols=4,rows=math.ceil(len(names)/4))
+        for x,y,z,dx,dy,dz,col,k,m,tag in block.items:
+            if k==3:
+                # An unshadowed screen just outside each glass panel.
+                covers.box(x,y+math.copysign(.045,y),z,dx+.014,.012,dz+.016,'DistantPane')
+                continue
+            if not (abs(y)>=b-.01 and abs(y)<=b+3.1 and abs(x)<a+.5 or z>=top-.02):
+                continue
+            if col=='507740' or (z<.35 and abs(y)>b+2 and dx>5):
+                continue
+            key=mapping.get(m,tones.get(col,'Stone'))
+            shell.box(x,y,z,dx,dy,dz,key,(k,tag,label_info) if k==5 else None)
+            if k==1 and col=='aa583d' and dz==.97:
+                shell.box(x,y+math.copysign(.19,y),z-.34,dx,.095,.044,'Stone')
+        for s in (-1,1):
+            shell.box(s*(a+2.1),.5,top/2,4.4,7.42,top,'Brick')
+            shell.box(s*a,0,top/2,.18,2*b,top,'Plaster')
+            shell.box(s*l,0,top/2,.18,2*b,top,'Plaster')
+            shell.box(s*(l-.34),-b-.42,top/2+1.64,.055,.16,top-3.32,'Brass')
+            for side in (-1,1):
+                shell.box(s*(a-.23),side*(b+.50),top/2,.096,.105,top,'Metal')
+                if kind=='teaching':
+                    shell.box(s*(a/2+2),side*(b+2.7),.16,a-6,1.24,.34,'Stone')
+                    shell.box(s*(a/2+2),side*(b+2.7),.59,a-6.3,.96,.54,'Hedge')
+        shell.box(0,0,h-.1,2*l,2*b,.2,'Plaster')
+        shell.box(0,0,-.1,2*a,2*b,.2,'Plaster')
+        print(kind,'far triangles',2*(len(shell.faces)+len(covers.faces)))
+    for x,y,z,w,d,h,col,k,m,tag in yard.items:
+        if k==4:
+            parts[f'GroveSite{int((x+180)//60)}_{int((y+170)//57)}'].foliage(x,y,z,w,d,h)
+        else:
+            key='Bark' if col=='634635' else mapping.get(m,tones.get(col,'Stone'))
+            parts['SiteGround'].box(x,y,z,w,d,h,key)
+    for i,p in enumerate(data['buildings']):
+        base=copy.copy(templates[p['type']])
+        base.items=[]
+        foundation(base,p['position'][2])
+        for x,y,z,w,d,h,*_ in base.items:
+            parts[f'Base{i}'].box(x,y,z,w,d,h,'Stone')
+    school=templates['teaching']
+    for s in (-1,1):
+        for t in (-1,1):
+            parts['Planters'].box(s*(school.a/2+2),t*(school.b+2.7),.49,school.a-6.3,.96,.35,'Hedge')
 
 # Locator boxes are never drawn. They calibrate importer axes, scale and origin.
 for name,xyz in [('AxisOrigin',(0,0,0)),('AxisEast',(4,0,0)),('AxisNorth',(0,4,0)),('AxisTop',(0,0,4))]:
@@ -335,7 +418,7 @@ bpy.context.preferences.filepaths.save_version=0
 for ob in sc.objects:
     ob.select_set(False)
     if ob.name.startswith('Axis'): ob.hide_set(True)
-bpy.ops.wm.save_as_mainfile(filepath=str(art/'Teaching01.blend'),relative_remap=True,compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(art/('Residence.blend' if residence else 'Teaching01.blend')),relative_remap=True,compress=True)
 if '--render-campus' in sys.argv:
     for key,camera in [('Blender_Exterior',ext),('Blender_Room',room)]:
         sc.camera=camera

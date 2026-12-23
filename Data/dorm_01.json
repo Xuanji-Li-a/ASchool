@@ -1,0 +1,10 @@
+{
+  "name": "学生公寓",
+  "floors": 3,
+  "floor_height": 3.4,
+  "rooms_per_wing": 2,
+  "room_width": 7.2,
+  "room_depth": 6.9,
+  "corridor_width": 4.8,
+  "lobby_width": 4.8
+}

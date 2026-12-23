@@ -89,6 +89,8 @@ struct Mesh
         glass.clear();
         for (auto &o : w.boxes)
         {
+            if (o.pocket && o.open)
+                continue;
             cube(o);
             if (o.kind == 2)
             {
@@ -96,10 +98,14 @@ struct Mesh
                 handle.kind = 0;
                 handle.open = false;
                 handle.material = 0;
-                handle.x += o.open ? .78f : -.41f;
+                const bool vertical = o.d > o.w;
+                if (vertical)
+                    handle.y -= .41f;
+                else
+                    handle.x += o.open ? .78f : -.41f;
                 handle.z -= .11f;
-                handle.w = .042f;
-                handle.d = .21f;
+                handle.w = vertical ? .21f : .042f;
+                handle.d = vertical ? .042f : .21f;
                 handle.h = .29f;
                 handle.color = "e3c388";
                 cube(handle);

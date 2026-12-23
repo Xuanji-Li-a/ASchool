@@ -39,9 +39,11 @@ def import_file(path, folder, options=None):
     return results
 
 
-def textures():
+def textures(only=None):
     out={}
     for f in sorted((ART/'Surfaces').glob('*.png')):
+        if only is not None and f.stem not in only:
+            continue
         obj=import_file(f,'Textures')[0]
         if f.stem.startswith("N_"):
             obj.set_editor_property('compression_settings',ue.TextureCompressionSettings.TC_NORMALMAP)
@@ -112,6 +114,11 @@ def make_material(key,desc,images):
     else:
         scalar(desc['rough'],'ROUGHNESS',0)
     scalar(desc['metal'],'METALLIC',-95)
+    if key=='DistantPane':
+        asset.set_editor_property('blend_mode',ue.BlendMode.BLEND_MASKED)
+        asset.set_editor_property('dither_opacity_mask',True)
+        opacity=node(ue.MaterialExpressionScalarParameter,380,parameter_name='Coverage',default_value=1.0)
+        plug(opacity,'OPACITY_MASK')
     if key=='Glass':
         scalar(.24,'OPACITY',165)
         scalar(.52,'SPECULAR',235)
@@ -176,8 +183,11 @@ def main():
             return obj
         textures_by_name={f.stem:existing('Textures', f.stem) for f in (ART/'Surfaces').glob('*.png')}
         paints={k:existing('Materials','M_'+k) for k in palette}
-        files=sorted((ROOT/'Content/ASchool/Generated/Meshes').glob('Campus_*.uasset'))
-        ensure(len(files)==int(expected) and all(f.stat().st_mtime >= (ART/'Campus.fbx').stat().st_mtime for f in files),
+        # Earlier floor plans can leave unreferenced room assets in the working copy.
+        stamp=(ART/'Campus.fbx').stat().st_mtime
+        files=sorted(f for f in (ROOT/'Content/ASchool/Generated/Meshes').glob('Campus_*.uasset')
+                     if f.stat().st_mtime >= stamp)
+        ensure(len(files)==int(expected),
                'Incomplete or stale meshes. Run a full Import.')
         meshes=[existing('Meshes', f.stem) for f in files]
     else:

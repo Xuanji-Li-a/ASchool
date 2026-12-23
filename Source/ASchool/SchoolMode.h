@@ -6,6 +6,33 @@
 #include "Walk.h"
 #include "SchoolMode.generated.h"
 
+struct FSchoolLamp
+{
+    FVector Position;
+    FQuat Rotation;
+    float EyeZ, Width, Height, Radius;
+    bool bWindow, bHall;
+    class URectLightComponent* Component=nullptr;
+};
+
+// Registered components are owned by the transient actor. The controller keeps
+// door/window state in the collision model independently of the visual lifetime.
+struct FSchoolZone
+{
+    TWeakObjectPtr<class ULevelStreamingDynamic> Level;
+    TWeakObjectPtr<AActor> Proxy;
+    TWeakObjectPtr<AActor> Runtime;
+    TWeakObjectPtr<class UStaticMeshComponent> Cover;
+    float Coverage=1.f;
+    void SetCoverage(float Value);
+    class UInstancedStaticMeshComponent* Doors=nullptr;
+    class UInstancedStaticMeshComponent* Panes=nullptr;
+    class UInstancedStaticMeshComponent* Handles=nullptr;
+    TMap<int32,int32> Slots;
+    TArray<FSchoolLamp> Lights;
+    bool bFailed=false;
+};
+
 UCLASS()
 class ASCHOOL_API ASchoolDaylight : public AActor
 {
@@ -48,10 +75,26 @@ private:
     bool bHelp = true;
     UPROPERTY()
     TObjectPtr<class UCameraComponent> Eyes;
+    TArray<FSchoolZone> Zones;
+    bool bAllDetail=false;
+    int32 LoadCount=0, ReleaseCount=0, PeakZones=0;
+    void UpdateZones();
+    void Activate(int32 Index,bool bDetailed);
+    void UpdateLeaf(int32 Index,bool bCreate);
+    void TickTraversal();
+    void TickStreamTest();
+    int32 TestPhase=-1, TestFrames=0;
+    TWeakObjectPtr<class ULevelStreamingDynamic> OldLevel;
     UPROPERTY()
-    TMap<int32,TObjectPtr<class UStaticMeshComponent>> Moving;
+    TObjectPtr<class UStaticMesh> UnitCube;
     UPROPERTY()
-    TArray<TObjectPtr<class URectLightComponent>> Lamps;
+    TObjectPtr<class UMaterialInterface> Glass;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInterface> Door;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInterface> Knob;
+    void PlaceView(int32 Site);
+    int32 DormSite = 0;
     FVector LastLightEye = FVector(0, 0, -10000);
     int32 MaxFPS = 60;
     int32 PreviewFrame = -1;

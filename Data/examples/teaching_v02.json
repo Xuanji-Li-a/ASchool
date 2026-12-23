@@ -1,0 +1,16 @@
+{
+  "name": "第一教学楼",
+  "floors": 4,
+  "floor_height": 3.6,
+  "rooms_per_wing": 2,
+  "room_width": 8.4,
+  "room_depth": 7.6,
+  "corridor_width": 5,
+  "lobby_width": 5.6,
+  "desk_rows": 5,
+  "desk_columns": 6,
+  "overrides": {
+    "101": {"desk_rows": 4, "desk_columns": 5},
+    "203": {"desk_rows": 3, "desk_columns": 4}
+  }
+}
