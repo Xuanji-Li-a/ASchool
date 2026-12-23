@@ -1,6 +1,12 @@
-# ASchool V0.4.2 · 变宽河道与东湖
+# ASchool V0.5.3 · 校园道路与环境
 
-默认 UE 场景包含 12 栋四层教学楼和 12 栋三层学生公寓，共 636 间房。两条河贯穿校园，道路跨河处生成 10 座桥。起点在西河桥头，沿横向道路向东，跨过两条河后走到路尽头即可看到东湖。远处显示简化外观，接近时异步加载完整楼栋。校园尺寸与水系均为示例布局，尚未使用学校实测资料。
+双击 [Layout.bat](Layout.bat) 可在本机浏览器打开编辑器。支持导入导览图、两点定标、移动和旋转楼栋、绘制任意角度的道路、弯道、建筑轮廓和水系。编辑器读写 [Data/campus.json](Data/campus.json)，也可以直接调用 Blender 和 UE5 重建校园。仅编辑平面布局需要 Python 3.10 或更高版本。
+
+**[道路设施、停车场和广场](Docs/Environment.md)** · [路网与轮廓楼](Docs/Streets.md) · [编辑器操作指南](Docs/LayoutEditor.md) · [场地与建筑配置](Docs/Campus.md) · [河流和湖泊参数](Docs/Rivers.md)
+
+示例校园沿路布置 134 盏路灯和 107 棵行道树。西侧斜交路口向西再转向南可到 26 车位停车场。WestHall、一教和东湖边各有一处铺装广场。按 **L** 可切换附近路灯的实时照明。想沿用上版布局，可导入 [V0.5.2 示例](Data/examples/campus_v052.json)。
+
+默认 UE 场景包含 12 栋四层教学楼和 12 栋三层学生公寓，共 636 间房。两条河贯穿校园，道路跨河处生成 10 座桥。西侧新增一栋 L 形的 WestHall，首层大厅可进入。出生点在斜交路口，从左前方的铺砖小路走向雨棚即可进楼。原有 24 栋模板楼远处显示简化外观，接近时异步加载完整楼栋。校园尺寸与水系均为示例布局，尚未使用学校实测资料。
 
 **[河湖配置教程](Docs/Rivers.md)** · [当前布局](Data/campus.json) · [V0.4.1 等宽双河](Data/examples/campus_v041.json) · [V0.3.3 无河布局](Data/examples/campus_v033.json)
 
@@ -47,7 +53,7 @@ python -m pip install numpy pillow
 
 ## UE 5.6.1 试玩
 
-**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.4.2/Windows/ASchool.exe`。也可运行 `python Tools/package_ue.py` 制作便携压缩包。首次运行需要几秒加载着色器，可能短暂只看到天空。
+**直接玩独立版**　运行 `.\UE5.bat Package` 后双击 `Build/UE-Win64-v0.5.3/Windows/ASchool.exe`。也可运行 `python Tools/package_ue.py` 制作便携压缩包。首次运行需要几秒加载着色器，可能短暂只看到天空。
 
 默认上限为 60 FPS，按 F8 依次切换 90 FPS、不限帧和 60 FPS。底部提示显示的是上限。笔记本长时间游玩建议保持 60 FPS。要看实际帧率，可在开发版游戏控制台输入 `stat fps`。
 

@@ -185,6 +185,11 @@ def main():
             moss=np.maximum(0,noise(8)+grain*.2-.25)
             rgb=base+value[:,:,None]+moss[:,:,None]*[-9,3,-16]
             save(key,rgb,height,gloss+grain*.06+broad*.04)
+        grain=noise(512)*.76+noise(256)*.42
+        aggregate=noise(128)*.4+noise(32)*.28+noise(8)*.56
+        pores=np.maximum(0,-grain-.84)
+        asphalt=np.array([76,78,79])+(grain*14+aggregate*8-pores*14)[:,:,None]
+        save('Asphalt',asphalt,grain*.17+aggregate*.12-pores*.38,.84+grain*.057)
     print(f"{len(labels)} labels, PBR sets and contact atlas ready")
 
 

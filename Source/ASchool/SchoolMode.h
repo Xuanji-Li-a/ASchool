@@ -96,6 +96,12 @@ private:
     void PlaceView(int32 Site);
     int32 DormSite = 0;
     FVector LastLightEye = FVector(0, 0, -10000);
+    FVector LastStreetEye = FVector(0, 0, -10000);
+    TArray<FVector> StreetHeads;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USpotLightComponent>> StreetPool;
+    bool bStreetLights = true;
+    void RefreshStreetLights(const FVector& Eye);
     int32 MaxFPS = 60;
     int32 PreviewFrame = -1;
     bool bBenchmark = false;

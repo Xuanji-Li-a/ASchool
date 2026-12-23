@@ -145,13 +145,13 @@ def water(part,r,a,b,lake):
         face(part,verts,'Lake' if lake else 'River',uv)
 
 
-def emit(parts,rivers,mats,lakes=()):
+def emit(parts,rivers,mats,lakes=(),size=(360,340)):
     mats.update(River=('34727a',.14,.14,0),Lake=('275b63',.155,.08,0),Pad=('658344',.39,0,0),
                 Quay=('938e81',.74,0,2.4),Shale=('737471',.74,0,1),
                 Gravel=('928979',.79,0,1.65),WetRock=('565a4c',.48,0,1.4),
                 Rush=('a9b662',.82,0,0),Sedge=('66813e',.78,0,0),Reed=('536c3b',.81,0,0))
     bodies=[*rivers,*lakes]
-    for poly in ground_strips(bodies):
+    for poly in ground_strips(bodies,size):
         face(parts['SiteGround'],[(x,y,-.03) for x,y in poly],'Grass',[(x/3.5,y/3.5) for x,y in poly])
     for index,r in enumerate(bodies):
         lake=index>=len(rivers)

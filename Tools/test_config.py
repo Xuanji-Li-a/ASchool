@@ -34,7 +34,7 @@ class ConfigTests(unittest.TestCase):
                 path=Path(tmp)/'campus.scene'
                 path.write_text(text,encoding='utf-8')
                 subprocess.run([ROOT/'Build/check.exe',path],check=True)
-                if not yard.rivers:
+                if text.startswith('CAMPUS3 '):
                     header,body=text.split('\n',1)
                     legacy=header.replace('CAMPUS3','CAMPUS2').rsplit(' ',1)[0]
                     path.write_text(legacy+'\n'+body,encoding='utf-8')

@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -68,7 +69,7 @@ void ASchoolHUD::DrawHUD()
 {
     Super::DrawHUD();
     auto *Walker = PlayerOwner ? Cast<ASchoolWalker>(PlayerOwner->GetPawn()) : nullptr;
-    if (!Canvas || !Walker || Walker->Scene().rooms.empty() || FParse::Param(FCommandLine::Get(), TEXT("ASchoolPreview"))
+    if (!Canvas || !Walker || Walker->Scene().sites.empty() || FParse::Param(FCommandLine::Get(), TEXT("ASchoolPreview"))
         || FParse::Param(FCommandLine::Get(), TEXT("ASchoolBench")))
         return;
     const auto &Scene = Walker->Scene();
@@ -112,7 +113,7 @@ void ASchoolHUD::DrawHUD()
     {
         DrawRect(Panel, MidX - 313, Canvas->ClipY - 56, 626, 36);
         const FString Limit = Walker->FrameLimit() ? FString::FromInt(Walker->FrameLimit()) : TEXT("Free");
-        DrawText(TEXT("WASD  Walk     Shift  Run     E  Interact     R  Reset     H  Help     F8  ") + Limit + TEXT(" FPS"),
+        DrawText(TEXT("WASD  Walk    Shift  Run    E  Interact    L  Lamps    R  Reset    H  Help    F8  ") + Limit + TEXT(" FPS"),
                  FLinearColor::White, MidX - 296, Canvas->ClipY - 48, nullptr, 1.15f);
     }
 }
@@ -166,10 +167,16 @@ void ASchoolWalker::BeginPlay()
     }
     for (int32 I=1;I<int32(Model.sites.size());++I)
         if (Model.sites[I].type=="dorm") { DormSite=I; break; }
-    if (FParse::Param(FCommandLine::Get(),TEXT("ASchoolStreamTest"))) TestPhase=0;
+    if (Model.sites.size()>1 && FParse::Param(FCommandLine::Get(),TEXT("ASchoolStreamTest"))) TestPhase=0;
     BuildScene();
     UpdateEyes();
     bBenchmark = FParse::Param(FCommandLine::Get(), TEXT("ASchoolBench"));
+    if (Model.rooms.empty() && (bBenchmark || FParse::Param(FCommandLine::Get(),TEXT("ASchoolPreview"))))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Template camera routes require at least one template building"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (bBenchmark || FParse::Param(FCommandLine::Get(), TEXT("ASchoolPreview")))
     {
 #if WITH_EDITOR
@@ -195,6 +202,10 @@ void ASchoolWalker::BuildScene()
     Door=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ASchool/Generated/Materials/M_Oak.M_Oak"));
     Knob=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ASchool/Generated/Materials/M_Brass.M_Brass"));
     Zones.SetNum(int32(Model.sites.size()));
+    for (const auto& Box : Model.boxes)
+        if (Box.site==0 && Box.tag=="streetlight")
+            StreetHeads.Emplace(Box.y*100,Box.x*100,Box.z*100);
+    UE_LOG(LogTemp,Display,TEXT("ASchool street lamps: %d heads, up to 6 local lights"),StreetHeads.Num());
     bAllDetail=FParse::Param(FCommandLine::Get(),TEXT("ASchoolAll"));
     for (int32 I=Model.multi ? 1 : 0; I<Zones.Num(); ++I)
     {
@@ -437,9 +448,52 @@ void ASchoolWalker::Activate(int32 Index,bool bDetailed)
     }
 }
 
+// Registered on the walker, unattached and positioned in world space. Bound the
+// rendering cost independently of the number of luminaires on campus.
+void ASchoolWalker::RefreshStreetLights(const FVector& Eye)
+{
+    if (StreetHeads.IsEmpty() || FVector::DistSquared(Eye,LastStreetEye)<900.) return;
+    LastStreetEye=Eye;
+    TArray<TPair<double,int32>,TInlineAllocator<32>> Nearby;
+    if (bStreetLights)
+        for (int32 I=0;I<StreetHeads.Num();++I)
+        {
+            const double D2=FVector::DistSquared(Eye,StreetHeads[I]);
+            if (D2<3100.*3100.) Nearby.Emplace(D2,I);
+        }
+    Nearby.Sort([](const auto& A,const auto& B){return A.Key<B.Key;});
+    const int32 Count=FMath::Min(Nearby.Num(),6);
+    const float Edge=Nearby.Num()>6 ? float(FMath::Sqrt(Nearby[6].Key)) : 3100.f;
+    for (int32 I=0;I<Count;++I)
+    {
+        if (StreetPool.Num()<=I)
+        {
+            auto* Lamp=NewObject<USpotLightComponent>(this);
+            Lamp->SetMobility(EComponentMobility::Movable);
+            Lamp->SetCastShadows(false);
+            Lamp->SetIntensityUnits(ELightUnits::Candelas);
+            Lamp->SetAttenuationRadius(950.f);
+            Lamp->SetInnerConeAngle(31.f);
+            Lamp->SetOuterConeAngle(53.f);
+            Lamp->SetLightColor(FLinearColor(1.f,.81f,.58f));
+            Lamp->SetVolumetricScatteringIntensity(0.f);
+            Lamp->SetSpecularScale(.2f);
+            Lamp->SetWorldRotation(FRotator(-90.,0.,0.));
+            Lamp->RegisterComponent();
+            StreetPool.Add(Lamp);
+        }
+        auto* Lamp=StreetPool[I].Get();
+        Lamp->SetWorldLocation(StreetHeads[Nearby[I].Value]);
+        Lamp->SetIntensity(64.f*(1.f-FMath::SmoothStep(Edge-580.f,Edge,float(FMath::Sqrt(Nearby[I].Key)))));
+        Lamp->SetVisibility(true);
+    }
+    for (int32 I=Count;I<StreetPool.Num();++I) StreetPool[I]->SetVisibility(false);
+}
+
 void ASchoolWalker::RefreshLights()
 {
     const FVector Eye(Model.y * 100, Model.x * 100, Model.eye * 100);
+    RefreshStreetLights(Eye);
     if (FVector::DistSquared(Eye, LastLightEye) < 9.0)
         return;
     LastLightEye = Eye;
@@ -576,6 +630,31 @@ void ASchoolWalker::TickPreview()
                 Model.x=54.5f; Model.y=20.2f;
                 Target=FVector(37,53,-1.65);
             }
+            if (PreviewFrame==1300)
+            {
+                Model.x=-126.f; Model.y=-82.f; Model.eye=46.f;
+                Target=FVector(-26,-151,1);
+            }
+            if (PreviewFrame==1400)
+            {
+                Model.x=-147.f; Model.y=-40.f; Model.eye=1.68f;
+                Target=FVector(-12,-161,4.8);
+            }
+            if (PreviewFrame==1500)
+            {
+                Model.x=-147.f; Model.y=-114.f; Model.eye=18.f;
+                Target=FVector(-87,-163,0.);
+            }
+            if (PreviewFrame==1600)
+            {
+                Model.x=-9.f; Model.y=-26.f; Model.eye=10.f;
+                Target=FVector(-2,-8,1.9);
+            }
+            if (PreviewFrame==1700)
+            {
+                Model.x=-147.f; Model.y=-69.f; Model.eye=1.68f;
+                Target=FVector(-36,-154,2.);
+            }
             if (PreviewFrame==1200)
             {
                 Model.x=-81.f; Model.y=-57.f; Model.eye=7.f;
@@ -601,12 +680,15 @@ void ASchoolWalker::TickPreview()
         const TCHAR* Views[]={TEXT("UE_Exterior.png"),TEXT("UE_Room.png"),TEXT("UE_Passage.png"),
                              TEXT("UE_Campus.png"),TEXT("UE_Dorm.png"),TEXT("UE_DormRoom.png"),TEXT("UE_District.png"),
                              TEXT("UE_Far.png"),TEXT("UE_Blend.png"),TEXT("UE_Near.png"),
-                             TEXT("UE_WestRiver.png"),TEXT("UE_EastRiver.png"),TEXT("UE_RiverBridge.png")};
+                             TEXT("UE_WestRiver.png"),TEXT("UE_EastRiver.png"),TEXT("UE_RiverBridge.png"),
+                             TEXT("UE_Streets.png"),TEXT("UE_WestHall.png"),TEXT("UE_Parking.png"),
+                             TEXT("UE_Plaza.png"),TEXT("UE_Boulevard.png")};
         const FString Name=Views[PreviewFrame/100];
         const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Preview") / Name);
         FScreenshotRequest::RequestScreenshot(Path, false, false, false);
     }
-    if (++PreviewFrame == (DormSite ? (Model.rivers.empty() ? 1000 : 1300) : Model.multi ? 400 : Model.planned ? 300 : 200))
+    const int32 StreetEnd=StreetHeads.IsEmpty() ? 1500 : 1800;
+    if (++PreviewFrame == (DormSite ? (Model.rivers.empty() ? 1000 : (Model.wallGrid.empty() ? 1300 : StreetEnd)) : Model.multi ? 400 : Model.planned ? 300 : 200))
         FPlatformMisc::RequestExit(false);
 }
 
@@ -616,7 +698,7 @@ void ASchoolWalker::TickBenchmark()
     if (FScreenshotRequest::IsScreenshotRequested())
         return;
     constexpr int32 FramesPerView = 640;
-    const int32 Views=DormSite ? (Model.rivers.empty() ? 4 : 6) : Model.multi ? 3 : 2;
+    const int32 Views=DormSite ? (Model.rivers.empty() ? 4 : (Model.wallGrid.empty() ? 6 : 7)) : Model.multi ? 3 : 2;
     if (PreviewFrame>=FramesPerView*Views)
     {
         TickTraversal();
@@ -625,7 +707,7 @@ void ASchoolWalker::TickBenchmark()
     const int32 Route=PreviewFrame/FramesPerView;
     const bool bHall = Route==1;
     const int32 Frame = PreviewFrame % FramesPerView;
-    const TCHAR* Names[]={TEXT("Class"),TEXT("Hall"),TEXT("Campus"),TEXT("Dorm"),TEXT("West"),TEXT("East")};
+    const TCHAR* Names[]={TEXT("Class"),TEXT("Hall"),TEXT("Campus"),TEXT("Dorm"),TEXT("West"),TEXT("East"),TEXT("Street")};
     const TCHAR* View=Names[Route];
     const double Now = FPlatformTime::Seconds();
     if (Frame > 270 && Frame <= 630)
@@ -669,6 +751,12 @@ void ASchoolWalker::TickBenchmark()
                 break;
             }
     }
+    else if (Route==6)
+    {
+        Model.x=-149.f-10.f*Travel;
+        Model.y=-68.f+43.f*Travel;
+        Model.yaw=-.25f; Model.pitch=.055f;
+    }
     else if (Route>=4)
     {
         Model.x=(Route==4 ? -70.f : 54.5f)+(Travel-.5f)*8.f;
@@ -688,7 +776,7 @@ void ASchoolWalker::TickBenchmark()
     if (++PreviewFrame == FramesPerView * Views)
     {
         if (!Model.streaming) FPlatformMisc::RequestExit(false);
-        else PreviewFrame=FramesPerView*6;
+        else PreviewFrame=FramesPerView*7;
     }
 }
 
@@ -696,7 +784,7 @@ void ASchoolWalker::TickBenchmark()
 // in the timing, but exclude the initial camera cut and shader warm-up.
 void ASchoolWalker::TickTraversal()
 {
-    const int32 Frame=PreviewFrame-6*640;
+    const int32 Frame=PreviewFrame-7*640;
     constexpr int32 Warmup=300, Samples=1800;
     const double Now=FPlatformTime::Seconds();
     if (Frame==Warmup)
@@ -821,6 +909,11 @@ void ASchoolWalker::Tick(float DeltaTime)
         Model.reset();
     if (PC->WasInputKeyJustPressed(EKeys::H))
         bHelp = !bHelp;
+    if (PC->WasInputKeyJustPressed(EKeys::L))
+    {
+        bStreetLights=!bStreetLights;
+        LastStreetEye=FVector(0,0,-10000);
+    }
     if (PC->WasInputKeyJustPressed(EKeys::F8) && GetWorld()->WorldType == EWorldType::Game)
     {
         MaxFPS = MaxFPS == 60 ? 90 : (MaxFPS == 90 ? 0 : 60);

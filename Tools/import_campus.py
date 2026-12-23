@@ -43,7 +43,7 @@ def main():
             material.set_editor_property('used_with_instanced_static_meshes',True)
             imp.MAT.recompile_material(material)
             ensure(LIB.save_loaded_asset(material,False),'Cannot save '+key)
-    shore={prefix+'_'+key for key in ('Quay','Gravel','WetRock','Shale') for prefix in 'TNR'}
+    shore={prefix+'_'+key for key in ('Quay','Gravel','WetRock','Shale','Asphalt') for prefix in 'TNR'}
     images=imp.textures({'R_Contact','T_Signs','N_River'}|shore)
     images['T_Signs'].set_editor_property('never_stream',True)
     LIB.save_loaded_asset(images['T_Signs'],False)
@@ -53,7 +53,7 @@ def main():
     palette=campus.read(imp.ART/'palette.json')
     custom={k:imp.make_material(k,palette[k],images)
             for k in ('Terrazzo','Ceiling','Signs','Denim','Ivory','Sage','DistantPane')}
-    for key in ('River','Lake','Pad','Quay','Rush','Sedge','Reed','Shale','Gravel','WetRock'):
+    for key in ('Asphalt','Paint','Pane','River','Lake','Pad','Quay','Rush','Sedge','Reed','Shale','Gravel','WetRock'):
         if key in palette:
             custom[key]=imp.make_material(key,palette[key],images)
     meshes=imp.static_meshes()
@@ -82,7 +82,7 @@ def main():
         name=mesh.get_name().removeprefix('Campus_')
         if name.startswith('Axis'):
             continue
-        if name.startswith(('SiteGround','GroveSite','River')):
+        if name.startswith(('SiteGround','GroveSite','River','Street','Block')):
             places=[dict(id='Ground',position=[0,0,0],rotation=0)]
         elif name in ('CoverTeaching','CoverDorm'):
             places=[dict(p,cover=i) for i,p in enumerate(buildings,1) if p['type']==name[5:].lower()]
@@ -127,6 +127,11 @@ def main():
             comp.set_cast_shadow(False)
         if mesh.get_name().startswith('Campus_RiverPlants'):
             comp.set_editor_property('ld_max_draw_distance',8600.0)
+        if mesh.get_name().startswith(('Campus_StreetPaint','Campus_BlockTrim','Campus_StreetCurb','Campus_StreetInlay')):
+            comp.set_cast_shadow(False)
+            comp.set_editor_property('ld_max_draw_distance',11000.0)
+        if mesh.get_name().startswith('Campus_StreetLamp'):
+            comp.set_editor_property('ld_max_draw_distance',15500.0)
         if mesh.get_name().startswith('Campus_Interior'):
             comp.set_editor_property('ld_max_draw_distance',4500.0)
         for i,material in enumerate(surfaces):

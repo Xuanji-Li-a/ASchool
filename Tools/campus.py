@@ -1,4 +1,5 @@
 """Campus layout and reusable dormitory model. All distances in metres."""
+import hashlib
 import copy
 import io
 import json
@@ -9,10 +10,13 @@ import sys
 from pathlib import Path
 
 if __package__:
+    from . import streets, environment
     from .generate import School, ROOT, DEFAULT, FRAME, TRIM, WOOD, STONE, WALL, LIGHT
     from .rivers import compile_channels, compile_lakes
     from .layout import check, fields, number, array
 else:
+    import streets
+    import environment
     from generate import School, ROOT, DEFAULT, FRAME, TRIM, WOOD, STONE, WALL, LIGHT
     from rivers import compile_channels, compile_lakes
     from layout import check, fields, number, array
@@ -126,20 +130,20 @@ def height_scale(p,model):
 
 
 def validate(data,templates):
-    fields(data,('spawn','buildings'),('streaming','paths','rivers','lakes'))
+    fields(data,('spawn','buildings'),('streaming','paths','rivers','lakes','size','outlines','environment','spaces'))
+    w,h=(number(v,100,1600)/2 for v in array(data.get('size',[360,340]),2))
     stream=data.get('streaming',dict(load=48,unload=60))
     fields(stream,('load','unload'))
     number(stream['load'],12,100)
     number(stream['unload'],stream['load']+5,130)
-    for road in array(data.get('paths',[])):
-        a,b,c,d=array(road,4)
-        for v in road: number(v,-164,164)
-        check((a==c)!=(b==d),'paths must be horizontal or vertical')
+    check(len(array(data.get('paths',[])))<=512,'too many roads')
+    for road in data.get('paths',[]):
+        streets.road_spec(road,(w*2,h*2))
     spawn=array(data['spawn'],3)
-    for val,limit in zip(spawn,(165,155,360)):
+    for val,limit in zip(spawn,(w-6,h-6,360)):
         number(val,-limit,limit)
     places=array(data['buildings'])
-    check(1<=len(places)<=32,'expected 1–32 buildings')
+    check(1<=len(places)+len(array(data.get('outlines',[])))<=64,'expected 1–64 buildings')
     occupied=[]
     ids=set()
     for p in places:
@@ -152,12 +156,12 @@ def validate(data,templates):
         model=templates[p['type']]
         height_scale(p,model)
         x,y,z=array(p['position'],3)
-        number(x,-175,175); number(y,-165,165); number(z,0,3)
+        number(x,5-w,w-5); number(y,5-h,h-5); number(z,0,3)
         number(p['rotation'],-360,360)
         # Include landings, stairs and portico. SAT works at arbitrary yaw.
         a,b=model.a+4.5,model.b+max(3.5,1+math.ceil(z/.18)*.36)
         corners=[project(p,i*a,j*b) for i in (-1,1) for j in (-1,1)]
-        check(all(abs(u)<174 and abs(v)<164 for u,v in corners), f'{key}: outside grounds')
+        check(all(abs(u)<w-6 and abs(v)<h-6 for u,v in corners), f'{key}: outside grounds')
         def interval(points,axis):
             values=[u*axis[0]+v*axis[1] for u,v in points]
             return min(values),max(values)
@@ -221,13 +225,26 @@ def bridge(yard,axis,along,across,span,breadth):
 def landscape(data,templates):
     yard=Building(read(DEFAULT))
     B=yard.box
-    B(0,0,-.33,360,340,.30,'799555',1,8)
+    yard.size=data.get('size',[360,340])
+    width,height=yard.size
+    B(0,0,-.33,width,height,.30,'799555',1,8)
     sx,sy,_=data['spawn']
     paths=[]
     def path(x,y,w,d):
         paths.append((x,y,w,d))
     trunks=[]
-    for a,b,c,d in data.get('paths',[]):
+    yard.streets=[]
+    yard.routes=[]
+    yard.manual=[]
+    for i,spec in enumerate(data.get('paths',[])):
+        if not streets.legacy(spec):
+            road=streets.Road(spec,yard.size,i)
+            yard.streets.append(road)
+            yard.routes.append((road.spine,road.width))
+            continue
+        a,b,c,d=spec
+        yard.manual.append(i)
+        yard.routes.append(([(a,b),(c,d)],5.6))
         path((a+c)/2,(b+d)/2,abs(c-a)+5.6,abs(d-b)+5.6)
         if a==c:
             trunks.append((a,min(b,d),max(b,d)))
@@ -236,6 +253,13 @@ def landscape(data,templates):
         x,y=project(p,0,-m.b)
         u,v=project(p,0,-m.b-4.8)
         path((x+u)/2,(y+v)/2,abs(u-x)+5.4,abs(v-y)+5.4)
+        if yard.streets and not trunks:
+            target=min((streets.nearest((u,v),a,b) for route,_ in yard.routes
+                        for a,b in streets.pairs(route)),key=lambda p:math.dist(p,(u,v)))
+            if math.dist(target,(u,v))>.4:
+                yard.streets.append(streets.Road(dict(points=[[u,v],list(target)],width=3,
+                    surface='pavers'),yard.size,len(yard.routes)+len(yard.streets)))
+            continue
         tx,lo,hi=min(trunks or [(sx,sy,sy)],key=lambda r:
                      abs(u-r[0])+max(0,r[1]-v,v-r[2]))
         ty=min(hi,max(lo,v))
@@ -247,8 +271,19 @@ def landscape(data,templates):
         m=templates[p['type']]
         a,b=m.a+4.5,m.b+max(3.5,1+math.ceil(p['position'][2]/.18)*.36)
         footprints.append((p['id'],[project(p,i*a,j*b) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]]))
+    yard.outlines=streets.outlines(data,footprints)
+    yard.paths=paths
     yard.rivers=compile_channels(data,footprints,paths)
     yard.lakes=compile_lakes(data,yard.rivers,footprints,paths)
+    yard.decks=[]
+    yard.walls=[wall for o in yard.outlines for wall in o.walls]
+    yard.junctions=streets.junctions(yard.routes)
+    for road in yard.streets:
+        road.crossings(yard.rivers,yard.lakes)
+        for span in road.spans:
+            yard.decks.extend(span)
+            for a,b,c,d in span:
+                yard.walls.extend(((a,b),(c,d)))
     for river in yard.rivers:
         for crossing in river.bridges:
             bridge(yard,*crossing)
@@ -264,7 +299,14 @@ def landscape(data,templates):
                 merged.append([bottom,top])
         for bottom,top in merged:
             B((left+right)/2,(bottom+top)/2,-.058,right-left,top-bottom,.052,STONE,1,1)
+    environment.plan(data,yard,footprints)
+    street_edges=[(a,b,road.width*.5) for road in yard.streets for a,b in streets.pairs(road.spine)]
     def clear(x,y,margin):
+        if yard.extras.blocked((x,y),margin): return False
+        if any(o.near((x,y),margin) for o in yard.outlines): return False
+        if any(min(a[0],b[0])-r-margin<x<max(a[0],b[0])+r+margin and
+               min(a[1],b[1])-r-margin<y<max(a[1],b[1])+r+margin and
+               math.dist((x,y),streets.nearest((x,y),a,b))<r+margin for a,b,r in street_edges): return False
         if any(r.near(x,y,margin) for r in yard.rivers+yard.lakes): return False
         if any(abs(x-u)<w/2+margin and abs(y-v)<d/2+margin for u,v,w,d in paths):
             return False
@@ -277,7 +319,7 @@ def landscape(data,templates):
         return True
     rng=random.Random(320)
     for _ in range(460):
-        x,y=rng.uniform(-168,168),rng.uniform(-161,161)
+        x,y=rng.uniform(12-width/2,width/2-12),rng.uniform(9-height/2,height/2-9)
         if not clear(x,y,4): continue
         h=rng.uniform(4.6,8.5)
         B(x,y,-.04,.33,.33,h*.72,'634635',1,4)
@@ -285,10 +327,11 @@ def landscape(data,templates):
             r=h*rng.uniform(.36,.57)
             B(x+rng.uniform(-1,1),y+rng.uniform(-1,1),h*(.39+i*.073),
               r,r,r,rng.choice(['628845','86a951','447349']),4,5)
+    if 'environment' in data: return yard
     for t in (-1,1):
         for n in range(-15,24):
             x,y=(trunks[0][0] if trunks else sx)+t*3.75,sy+n*8
-            if not clear(x,y,.43): continue
+            if ('size' in data and abs(y)>height/2-1) or not clear(x,y,.43): continue
             B(x,y,-.03,.12,.12,3.21,FRAME)
             B(x,y,3.18,.32,.32,.58,LIGHT,0,7)
             B(x,y,3.76,.47,.47,.09,FRAME,0)
@@ -304,19 +347,25 @@ def prepare(data):
 def compile_scene(data,templates,yard):
     out=io.StringIO()
     stream=data.get('streaming',dict(load=48,unload=60))
-    print('CAMPUS4' if yard.rivers or yard.lakes else 'CAMPUS3',len(data['buildings']),*data['spawn'],stream['load'],stream['unload'],len(yard.rivers),file=out)
+    advanced=yard.streets or yard.outlines or yard.spaces or 'environment' in data
+    print('CAMPUS5' if advanced else 'CAMPUS4' if yard.rivers or yard.lakes else 'CAMPUS3',len(data['buildings']),*data['spawn'],stream['load'],stream['unload'],len(yard.rivers),file=out)
     for r in yard.rivers:
         print(r.id,r.width,r.depth,r.water,r.margin,r.bank,len(r.sections),len(r.bridges),file=out)
         for s in r.sections:
             print(*(round(v,7) for v in (s.x,s.y,s.nx,s.ny,s.width,s.depth)),file=out)
         for bridge_info in r.bridges:
             print(*bridge_info,file=out)
-    if yard.rivers or yard.lakes:
+    if advanced or yard.rivers or yard.lakes:
         print(len(yard.lakes),file=out)
         for lake in yard.lakes:
             print(lake.id,*lake.center,lake.depth,lake.water,len(lake.rim),file=out)
             for x,y in lake.rim:
                 print(round(x,6),round(y,6),file=out)
+    if advanced:
+        fingerprint=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
+        print(fingerprint,len(yard.walls),len(yard.decks),file=out)
+        for item in yard.walls+yard.decks:
+            print(*(round(v,6) for pt in item for v in pt),file=out)
     yard.serialize(out)
     for p in data['buildings']:
         m=copy.copy(templates[p['type']])

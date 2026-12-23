@@ -159,7 +159,7 @@ class Part:
         mesh.update()
         obj=bpy.data.objects.new(name,mesh)
         sc.collection.objects.link(obj)
-        if not name.startswith(('Grove','Axis','Operable','SiteGround','Interior','Far','Cover','River')):
+        if not name.startswith(('Grove','Axis','Operable','SiteGround','Interior','Far','Cover','River','Street','Block')):
             bevel=obj.modifiers.new('Soft edges','BEVEL')
             bevel.width=.006 if name.startswith('Room') else .011
             bevel.segments=2
@@ -314,14 +314,18 @@ if residence:
         shell.box(0,0,-.1,2*a,2*b,.2,'Plaster')
         print(kind,'far triangles',2*(len(shell.faces)+len(covers.faces)))
     from river_mesh import emit
-    emit(parts,yard.rivers,mats,yard.lakes)
+    emit(parts,yard.rivers,mats,yard.lakes,yard.size)
+    from street_mesh import emit as emit_streets
+    emit_streets(parts,yard,mats)
     for x,y,z,w,d,h,col,k,m,tag in yard.items:
+        if (yard.streets or yard.spaces) and m==1: continue
+        if tag in ('pole','streetlight','avenue'): continue
         if m==8 or tag=='guard': continue
         if tag=='bridge':
             parts['RiverBridge'+str(int(y//40)+5)].box(x,y,z,w,d,h,mapping.get(m,tones.get(col,'Stone')))
             continue
         if k==4:
-            parts[f'GroveSite{int((x+180)//60)}_{int((y+170)//57)}'].foliage(x,y,z,w,d,h)
+            parts[f'GroveSite{int((x+yard.size[0]/2)//60)}_{int((y+yard.size[1]/2)//57)}'].foliage(x,y,z,w,d,h)
         else:
             key='Bark' if col=='634635' else mapping.get(m,tones.get(col,'Stone'))
             parts['SiteGround'].box(x,y,z,w,d,h,key)

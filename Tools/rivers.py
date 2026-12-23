@@ -87,7 +87,7 @@ def smooth(points,profiles):
 
 
 class Channel:
-    def __init__(self,cfg):
+    def __init__(self,cfg,size=(360,340)):
         fields(cfg,('id','points','width','depth'),('water_level','bank','bank_width'))
         self.id=cfg['id']
         check(isinstance(self.id,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_-]{0,19}',self.id),'invalid river id')
@@ -102,7 +102,7 @@ class Channel:
         coords,profiles=[],[]
         for p in points:
             check(2<=len(array(p))<=4,'use [x,y] or [x,y,width,depth]')
-            coords.append(tuple(number(v,-240,240) for v in p[:2]))
+            coords.append(tuple(number(v,-m/2-70,m/2+70) for v,m in zip(p[:2],size)))
             width=self.width if len(p)<3 or p[2] is None else number(p[2],2,45)
             depth=self.depth if len(p)<4 or p[3] is None else number(p[3],.3,12)
             profiles.append((width,depth))
@@ -112,11 +112,11 @@ class Channel:
         left=[s.at(s.width*.5+self.margin) for s in self.sections]
         self.quads=[(a,b,d,c) for (a,b),(c,d) in zip(pairs(right),pairs(left))]
         self.rim=right+left[::-1]
-        self.index_bounds()
+        self.index_bounds(size)
 
-    def index_bounds(self):
+    def index_bounds(self,size):
         self.bounds=[(min(x for x,y in q),min(y for x,y in q),max(x for x,y in q),max(y for x,y in q)) for q in self.quads]
-        check(any(self.touches(rectangle(0,0,360,340))),f'{self.id}: outside campus')
+        check(any(self.touches(rectangle(0,0,*size))),f'{self.id}: outside campus')
         self.bridges=[]
 
     def touches(self,poly):
@@ -146,11 +146,11 @@ class Channel:
 
 class Lake(Channel):
     """Closed radial shoreline. The same rim cuts turf and blocks walking."""
-    def __init__(self,cfg):
+    def __init__(self,cfg,size=(360,340)):
         fields(cfg,('id','center','radii','depth'),('rotation','irregularity','water_level','bank_width'))
         self.id=cfg['id']
         check(isinstance(self.id,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_-]{0,19}',self.id),'invalid lake id')
-        self.center=tuple(number(v,-170,170) for v in array(cfg['center'],2))
+        self.center=tuple(number(v,-m/2,m/2) for v,m in zip(array(cfg['center'],2),size))
         rx,ry=(number(v,4,75) for v in array(cfg['radii'],2))
         angle=radians(number(cfg.get('rotation',0),-360,360))
         rough=number(cfg.get('irregularity',.12),0,.25)
@@ -176,13 +176,13 @@ class Lake(Channel):
                 p=Section(*self.center,nx,ny,length,2*radius,self.depth)
             self.sections.append(p)
             self.rim.append(p.at(radius+self.margin))
-        check(all(abs(x)<179 and abs(y)<169 for x,y in self.rim),f'{self.id}: lake outside grounds')
+        check(all(abs(x)<size[0]/2-1 and abs(y)<size[1]/2-1 for x,y in self.rim),f'{self.id}: lake outside grounds')
         self.quads=[(self.center,a,b) for a,b in edges(self.rim)]
-        self.index_bounds()
+        self.index_bounds(size)
 
 
 def compile_lakes(data,rivers,footprints,roads):
-    lakes=[Lake(cfg) for cfg in array(data.get('lakes',[]))]
+    lakes=[Lake(cfg,data.get("size",(360,340))) for cfg in array(data.get('lakes',[]))]
     check(len(lakes)<=4,'too many lakes')
     bodies=list(rivers)
     for lake in lakes:
@@ -199,7 +199,7 @@ def compile_lakes(data,rivers,footprints,roads):
 
 
 def compile_channels(data,footprints,roads):
-    rivers=[Channel(cfg) for cfg in array(data.get('rivers',[]))]
+    rivers=[Channel(cfg,data.get("size",(360,340))) for cfg in array(data.get('rivers',[]))]
     check(len({r.id.lower() for r in rivers})==len(rivers)<=8,'duplicate or too many rivers')
     sx,sy,_=data['spawn']
     occupied={}
@@ -222,19 +222,20 @@ def compile_channels(data,footprints,roads):
     return rivers
 
 
-def ground_strips(rivers):
+def ground_strips(rivers,size=(360,340)):
     """Cut river outlines out of the flat ground by a horizontal scan sweep."""
     lines=[]
-    cuts={-170.,170.}
+    w,h=size[0]/2,size[1]/2
+    cuts={-h,h}
     for r in rivers:
         for (x,y),(u,v) in edges(r.rim):
-            if -170<y<170: cuts.add(y)
+            if -h<y<h: cuts.add(y)
             if abs(y-v)<1e-8: continue
             if x!=u:
-                for side in (-180,180):
+                for side in (-w,w):
                     if min(x,u)<side<max(x,u):
                         z=y+(v-y)*(side-x)/(u-x)
-                        if -170<z<170: cuts.add(z)
+                        if -h<z<h: cuts.add(z)
             lines.append((min(y,v),max(y,v),x,y,(u-x)/(v-y)))
     for low,high in pairs(sorted(cuts)):
         if high-low<1e-6: continue
@@ -245,9 +246,9 @@ def ground_strips(rivers):
                 intersections.append((x+(mid-y)*slope,x+(low-y)*slope,x+(high-y)*slope))
         intersections.sort()
         check(len(intersections)%2==0,'invalid ground outline')
-        sections=[(-180.,)*3]+intersections+[(180.,)*3]
+        sections=[(-w,)*3]+intersections+[(w,)*3]
         for (_,x,u),(_,a,b) in zip(sections[::2],sections[1::2]):
-            x,u,a,b=(min(180.,max(-180.,i)) for i in (x,u,a,b))
+            x,u,a,b=(min(w,max(-w,i)) for i in (x,u,a,b))
             poly=[(x,low),(a,low),(b,high),(u,high)]
             if a-x<1e-5: poly.pop(1)
             if b-u<1e-5: poly.pop()

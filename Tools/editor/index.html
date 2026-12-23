@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="editor-token" content="__TOKEN__">
+<title>ASchool · 校园布局编辑器</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+ <strong><svg width="30" height="30" viewBox="0 0 30 30" fill="none"><rect width="30" height="30" rx="8" fill="#62dcc1"/><path d="M5 22 15 6l10 16-10-5Z" fill="#163738"/><path d="M15 6v11l10 5Z" fill="#337369"/></svg> ASchool</strong>
+ <span class="version">V0.5.3</span><span class="name">校园布局</span><span id="dirty"></span>
+ <div class="spacer"></div>
+ <button id="open" data-icon="file">导入 JSON</button>
+ <button id="export" data-icon="export">导出 JSON</button>
+ <button id="save" data-icon="save">保存到工程</button>
+ <button class="primary" id="build" data-icon="build">生成 UE 场景</button>
+</header>
+<main>
+ <aside id="left">
+  <section><h2>参考底图</h2>
+   <button class="wide dashed" id="image" data-icon="image">导入校园导览图</button>
+   <div id="base"></div>
+  </section>
+  <section class="layers">
+   <h2>场景对象 <span id="total"></span></h2>
+   <input type="search" id="search" placeholder="查找编号或类型" aria-label="搜索场景对象">
+   <div id="tree"></div>
+  </section>
+  <button id="settings" data-icon="settings">场地、环境与分区</button>
+ </aside>
+ <article>
+  <canvas id="map" tabindex="0" aria-label="校园平面图，滚轮缩放，空格拖拽平移"></canvas>
+  <nav id="tools"></nav>
+  <div id="mapInfo"><span id="coords"></span><span id="scale"></span></div>
+  <div id="zoom"><button id="out" title="缩小">−</button><button id="fit" title="显示全场地"></button><button id="in" title="放大">+</button><button id="frame" data-icon="fit" title="全览 F"></button></div>
+  <div id="hint"></div>
+ </article>
+ <aside id="right">
+  <div id="panel"></div>
+  <section id="check"><h2>生成前检查 <button id="retry" data-icon="refresh" title="重新校验"></button></h2>
+  <div id="report" role="status">连接本地生成器…</div><div id="job"></div></section>
+ </aside>
+</main>
+<footer><span id="connection">ASchool</span><span id="counts"></span><div class="spacer"></div><label><input type="checkbox" id="grid" checked> 网格</label><label><input type="checkbox" id="snap" checked> 吸附 1 m</label><button id="help" data-icon="help">操作指南</button></footer>
+<input hidden type="file" id="ref" accept="image/png,image/jpeg,image/webp">
+<input hidden type="file" id="json" accept=".json,application/json">
+<dialog id="dialog"><form method="dialog"><h1 id="title"></h1><div id="message"></div><div class="row"><button value="cancel" formnovalidate>取消</button><button class="primary" value="ok">确定</button></div></form></dialog>
+<div role="status" hidden id="toast"></div>
+</body></html>

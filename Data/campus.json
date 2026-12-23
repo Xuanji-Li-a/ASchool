@@ -1,5 +1,12 @@
 {
-  "spawn": [-77.8,-42,81],
+  "spawn": [-147,-59,-18],
+  "environment": {"lamp_spacing":24,"tree_spacing":12,"curbs":true},
+  "spaces": [
+    {"id":"WestParking","type":"parking","center":[-165,-90],"size":[36,17],"rotation":-90},
+    {"id":"HallSquare","type":"plaza","center":[-162,-28],"size":[21,16],"rotation":0},
+    {"id":"CentralSquare","type":"plaza","center":[-8,-7],"size":[28,16],"rotation":0},
+    {"id":"LakeSquare","type":"plaza","center":[116,-45],"size":[15,12],"rotation":0}
+  ],
   "rivers": [
     {
       "id": "West",
@@ -33,7 +40,16 @@
     }
   ],
   "streaming": {"load": 48, "unload": 60},
-  "paths": [[-8, -161, -8, 0], [-8, 32, -8, 85], [-80, -151, -80, 138], [64, -151, 64, 138], [-80, -102, 64, -102], [-80, -42, 118, -42], [-80, 18, -32, 18], [16, 18, 64, 18], [-80, 78, 64, 78], [-80, 138, 64, 138], [-35,78,-35,138], [19,78,19,138]],
+  "paths": [[-8, -161, -8, 0], [-8, 32, -8, 85], [-80, -151, -80, 138], [64, -151, 64, 138], [-80, -102, 64, -102], [-80, -42, 118, -42], [-80, 18, -32, 18], [16, 18, 64, 18], [-80, 78, 64, 78], [-80, 138, 64, 138], [-35,78,-35,138], [19,78,19,138],
+    {"points":[[-145,-156],[-141,-103],[-151,-56],[-141,-9],[-142,38],[-160,90],[-144,152]],"curve":true,"width":7.6,"surface":"asphalt"},
+    {"points":[[-174,-60],[-80,-42]],"width":6.4,"surface":"asphalt"},
+    {"points":[[-161,-58],[-161,-18.1]],"width":3.8,"surface":"pavers"},
+    {"points":[[-170,56],[-144,57],[-114,53],[-80,48]],"curve":true,"width":4.6,"surface":"pavers"},
+    {"points":[[-165,-56],[-165,-73]],"width":5.6,"surface":"asphalt"}
+  ],
+  "outlines": [
+    {"id":"WestHall","points":[[-174,-18],[-148,-18],[-148,-4],[-160,-4],[-160,19],[-174,19]],"floors":3,"floor_height":3.8,"facade":"Brick","entrance":0}
+  ],
   "buildings": [
     {"id":"A1","type":"teaching","position":[-8,16,0],"rotation":0,"height":14.4},
     {"id":"D1","type":"dorm","position":[33,-12,0.72],"rotation":90,"height":10.2},

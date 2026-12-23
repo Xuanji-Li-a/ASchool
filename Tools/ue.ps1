@@ -94,7 +94,7 @@ if ($Action -in @('Import','Campus','CampusImport','Build','Package')) {
             !(Select-String -Path 'Config\DefaultEngine.ini' -SimpleMatch "GameDefaultMap=$map")) {
             throw 'Run Campus before packaging.'
         }
-        $archive = "$root\Build\UE-Win64-v0.4.2"
+        $archive = "$root\Build\UE-Win64-v0.5.3"
         Invoke-SchoolTool "$Engine\Engine\Build\BatchFiles\RunUAT.bat" @(
             'BuildCookRun',"-project=$project",'-noP4','-utf8output','-unattended',
             '-platform=Win64','-clientconfig=Development','-build','-cook',"-map=$map+/Game/ASchool/Campus/TeachingDetail+/Game/ASchool/Campus/DormDetail",
@@ -124,19 +124,20 @@ if ($Action -in @('Import','Campus','CampusImport','Build','Package')) {
     return
 }
 if (!(Test-Path $mapFile)) { throw 'No generated level. Run the Campus action first.' }
-$hasRivers = Select-String -Path 'Content\Generated\campus_ue.scene' -Pattern '^CAMPUS[34] .* [1-8]$' -Quiet
+$hasRivers = Select-String -Path 'Content\Generated\campus_ue.scene' -Pattern '^CAMPUS[345] .* [1-8]$' -Quiet
 $hasDorm = Select-String -Path 'Content\Generated\campus_ue.scene' -Pattern '^\S+ dorm ' -Quiet
 if ($Action -eq 'Verify') {
     Invoke-SchoolTool python @('Tools/campus.py','--check')
     $log="$root\Saved\Logs\ASchoolSmoke.log"
     Invoke-SchoolTool $cmdEditor @($project,$map,'-game','-nullrhi','-NoSound','-NoSplash','-unattended','-ExecCmds=quit',"-abslog=$log")
-    if (!(Select-String -Path $log -Pattern "ASchool: [1-9][0-9]* imported sections, [1-9][0-9]* rooms")) {throw 'Map/game startup not confirmed'}
+    if (!(Select-String -Path $log -Pattern "ASchool: [1-9][0-9]* imported sections, [0-9]+ rooms")) {throw 'Map/game startup not confirmed'}
 } elseif ($Action -eq 'Bench') {
     New-Item -ItemType Directory -Force -Path "$root\Preview" | Out-Null
     $log="$root\Saved\Logs\ASchoolBench.log"
     Invoke-SchoolTool $cmdEditor @($project,$map,'-game','-RenderOffscreen','-ASchoolBench','-ResX=1600','-ResY=900','-ForceRes','-windowed','-NoSound','-NoSplash','-unattended','-NoVSync',"-abslog=$log")
-    $stats = Select-String -Path $log -Pattern 'ASchoolBench (Hall|Class|Campus|Dorm|West|East|Avenue):'
-    if ($stats.Count -ne (4+[int][bool]$hasDorm+2*[int]($hasDorm -and $hasRivers))) {throw 'Incomplete benchmark'}
+    $stats = Select-String -Path $log -Pattern 'ASchoolBench (Hall|Class|Campus|Dorm|West|East|Street|Avenue):'
+    $extra = [int][bool]($stats | Where-Object { $_.Line -match 'ASchoolBench Street:' })
+    if ($stats.Count -ne ($extra+4+[int][bool]$hasDorm+2*[int]($hasDorm -and $hasRivers))) {throw 'Incomplete benchmark'}
     $stats | ForEach-Object {Write-Host $_.Line}
 } elseif ($Action -eq 'Capture') {
     New-Item -ItemType Directory -Force -Path "$root\Preview" | Out-Null
@@ -145,6 +146,12 @@ if ($Action -eq 'Verify') {
     $views = @('Exterior','Room','Campus')
     if ($hasDorm) { $views += @('Dorm','DormRoom','District','Far','Blend','Near') }
     if ($hasDorm -and $hasRivers) { $views += @('WestRiver','EastRiver','RiverBridge') }
+    if ($hasDorm -and $hasRivers -and (Select-String -Path 'Content\Generated\campus_ue.scene' -Pattern '^[a-f0-9]{64} [1-9][0-9]* [0-9]+$' -Quiet)) {
+        $views += @('Streets','WestHall')
+        if (Select-String -Path 'Content\Generated\campus_ue.scene' -Pattern ' streetlight$' -Quiet) {
+            $views += @('Parking','Plaza','Boulevard')
+        }
+    }
     if ((Get-Content 'Content\Generated\teaching_01_ue.scene' -TotalCount 1) -like 'AS2 *') { $views += 'Passage' }
     foreach ($view in $views) {
         $shot = Get-Item "$root\Preview\UE_$view.png"

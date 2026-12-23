@@ -65,7 +65,7 @@ struct Lake
     std::string id;
     Point center{};
     float depth=0,water=0;
-    float minX=180, minY=170, maxX=-180, maxY=-170;
+    float minX=800, minY=800, maxX=-800, maxY=-800;
     std::vector<Point> rim;
     bool contains(float u,float v) const
     {
@@ -91,6 +91,8 @@ struct World
     std::vector<Placement> sites;
     float spawnX=0, spawnY=0, spawnYaw=0;
     bool multi=false, streaming=false;
+    float limitX=178, limitY=168, turfZ=0;
+    bool turf=false;
     float loadDistance=38, unloadDistance=50;
     float coverage(float distanceToWall) const
     {
@@ -124,7 +126,7 @@ struct World
             for (int i=0;i<n;++i)
             {
                 Point p{};
-                if (!(in>>p.x>>p.y) || std::abs(p.x)>179 || std::abs(p.y)>169) return false;
+                if (!(in>>p.x>>p.y) || std::abs(p.x)>800 || std::abs(p.y)>800) return false;
                 float dx=p.x-lake.center.x,dy=p.y-lake.center.y;
                 float len=std::hypot(dx,dy);
                 if (len<1.f) return false;
@@ -152,7 +154,7 @@ struct World
             for (int i=0;i<n;++i)
             {
                 float u,v,nx,ny;
-                if (!(in>>u>>v>>nx>>ny) || std::abs(u)>350 || std::abs(v)>350 ||
+                if (!(in>>u>>v>>nx>>ny) || std::abs(u)>1200 || std::abs(v)>1200 ||
                     std::abs(nx*nx+ny*ny-1)>.001f) return false;
                 float width=r.width,depth=r.depth;
                 if (profiles && (!(in>>width>>depth) || width<2 || width>45 || depth<.3f || depth>12))
@@ -183,11 +185,57 @@ struct World
         }
         return true;
     }
+    struct WallEdge {Point a,b;};
+    std::map<std::pair<int,int>,std::vector<WallEdge>> wallGrid;
+    std::map<std::pair<int,int>,std::vector<Strip>> deckGrid;
+    bool readLayout(std::istream& in)
+    {
+        std::string stamp;
+        int walls,decks;
+        if (!(in>>stamp>>walls>>decks) || walls<0 || walls>50000 || decks<0 || decks>20000) return false;
+        for (int i=0;i<walls+decks;++i)
+        {
+            Strip q{};
+            const bool wall=i<walls;
+            const float margin=wall ? radius+.11f : .0f;
+            int x0=999,y0=999,x1=-999,y1=-999;
+            for (int j=0;j<(wall ? 2 : 4);++j)
+            {
+                Point& p=q[j];
+                if (!(in>>p.x>>p.y) || std::abs(p.x)>810 || std::abs(p.y)>810) return false;
+                x0=std::min(x0,cell(p.x-margin)); x1=std::max(x1,cell(p.x+margin));
+                y0=std::min(y0,cell(p.y-margin)); y1=std::max(y1,cell(p.y+margin));
+            }
+            for (int col=x0;col<=x1;++col)
+                for (int row=y0;row<=y1;++row)
+                {
+                    if (wall)
+                    {
+                        // Skip empty cells in the bounding box of a long diagonal.
+                        if (distanceSquared(col*3+1.5f,row*3+1.5f,q[0],q[1])<6.25f)
+                            wallGrid[{col,row}].push_back({q[0],q[1]});
+                    }
+                    else deckGrid[{col,row}].push_back(q);
+                }
+        }
+        return true;
+    }
+    static float distanceSquared(float u,float v,Point a0,Point a1)
+    {
+        const float du=a1.x-a0.x,dv=a1.y-a0.y;
+        const float t=std::clamp(((u-a0.x)*du+(v-a0.y)*dv)/std::max(.000001f,du*du+dv*dv),0.f,1.f);
+        const float dx=u-a0.x-t*du,dy=v-a0.y-t*dv;
+        return dx*dx+dy*dy;
+    }
     bool inChannel(float u,float v) const
     {
         for (const auto& lake:lakes) if (lake.contains(u,v)) return true;
-        auto it=riverGrid.find({cell(u),cell(v)});
-        if (it==riverGrid.end()) return false;
+        return onStrip(riverGrid,u,v);
+    }
+    static bool onStrip(const std::map<std::pair<int,int>,std::vector<Strip>>& strips,float u,float v)
+    {
+        auto it=strips.find({cell(u),cell(v)});
+        if (it==strips.end()) return false;
         for (const auto& q:it->second)
         {
             bool inside=true;
@@ -208,15 +256,18 @@ struct World
         int count=0;
         multi=(in >> std::ws).peek()=='C';
         if (multi && (!(in >> magic >> count >> spawnX >> spawnY >> spawnYaw)
-            || (magic!="CAMPUS1" && magic!="CAMPUS2" && magic!="CAMPUS3" && magic!="CAMPUS4") || count<1 || count>32))
+            || (magic!="CAMPUS1" && magic!="CAMPUS2" && magic!="CAMPUS3" && magic!="CAMPUS4" && magic!="CAMPUS5") || count<(magic=="CAMPUS5"?0:1) || count>64))
             return false;
-        const bool profiles=magic=="CAMPUS4";
+        const bool profiles=magic=="CAMPUS4" || magic=="CAMPUS5";
         streaming=magic=="CAMPUS2" || magic=="CAMPUS3" || profiles;
         if (streaming && (!(in >> loadDistance >> unloadDistance) || loadDistance<12 ||
             unloadDistance<loadDistance+5 || unloadDistance>130)) return false;
         rivers.clear(); riverGrid.clear(); lakes.clear();
         if ((magic=="CAMPUS3" || profiles) && !readRivers(in,profiles)) return false;
         if (profiles && !readLakes(in)) return false;
+        wallGrid.clear(); deckGrid.clear();
+        if (magic=="CAMPUS5" && !readLayout(in)) return false;
+        turf=false; limitX=178; limitY=168;
         rooms.clear();
         boxes.clear();
         grid.clear();
@@ -228,8 +279,8 @@ struct World
             if (i)
             {
                 if (!(in >> p.id >> p.type >> p.x >> p.y >> p.z >> p.angle) ||
-                    (p.type!="teaching" && p.type!="dorm") || std::abs(p.x)>175 ||
-                    std::abs(p.y)>165 || p.z<0 || p.z>3 || std::abs(p.angle)>360)
+                    (p.type!="teaching" && p.type!="dorm") || std::abs(p.x)>800 ||
+                    std::abs(p.y)>800 || p.z<0 || p.z>3 || std::abs(p.angle)>360)
                     return false;
                 if (streaming && (!(in >> p.scaleZ) || p.scaleZ<.9f || p.scaleZ>1.1f)) return false;
                 p.cosine=std::cos(p.angle*.01745329252f);
@@ -288,9 +339,16 @@ struct World
             auto &o=boxes.emplace_back();
             o.site=site;
             if (!(in >> o.x >> o.y >> o.z >> o.w >> o.d >> o.h >> o.color >> o.kind >> o.material >> o.tag) ||
-                o.color.size() != 6 || o.w <= 0 || o.d <= 0 || o.h <= 0 || o.w > 500 || o.d > 500 ||
-                std::abs(o.x) > 500 || std::abs(o.y) > 500)
+                o.color.size() != 6 || o.w <= 0 || o.d <= 0 || o.h <= 0 || o.w > (yard ? 1600 : 500) || o.d > (yard ? 1600 : 500) ||
+                std::abs(o.x) > (yard ? 850 : 500) || std::abs(o.y) > (yard ? 850 : 500))
                 return false;
+            // A single full-site lawn does not need a grid entry for every 3 m cell.
+            if (yard && i==0 && o.kind==1 && o.material==8 && o.x==0 && o.y==0)
+            {
+                limitX=o.w*.5f-2; limitY=o.d*.5f-2;
+                turfZ=o.z+o.h*.5f; turf=true;
+                continue;
+            }
             // Custom doors are centred on the opening. Standard doors slide
             // along the corridor face, 13 cm outside the partition.
             if (custom && o.kind==2)
@@ -341,13 +399,16 @@ struct World
     // A grounded controller. Reject unsupported drops and obstacles above step height.
     bool moveTo(float px, float py)
     {
-        if (std::abs(px) > (multi ? 178 : 88) || std::abs(py) > (multi ? 168 : 79))
+        if (std::abs(px) > (multi ? limitX : 88) || std::abs(py) > (multi ? limitY : 79))
             return false;
+        const auto walls=wallGrid.find({cell(px),cell(py)});
+        if (walls!=wallGrid.end())
+            for (const auto& w:walls->second)
+                if (distanceSquared(px,py,w.a,w.b)<(radius+.11f)*(radius+.11f)) return false;
         auto it = grid.find({cell(px), cell(py)});
-        if (it == grid.end())
-            return false;
         float ground = z - .30f;
-        for (int index : it->second)
+        if (turf && turfZ<=z+.221f && (!inChannel(px,py) || onStrip(deckGrid,px,py))) ground=std::max(ground,turfZ);
+        if (it != grid.end()) for (int index : it->second)
         {
             auto &o = boxes[index];
             if (o.open || !overlaps(o, px, py))

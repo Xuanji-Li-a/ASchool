@@ -114,7 +114,7 @@ static void checkPlan()
 }
 static void checkCampus()
 {
-    require(world.sites.size()>1,"campus sites");
+    require(world.sites.size()>1 || !world.wallGrid.empty(),"campus sites");
     require(world.moveTo(world.x,world.y),"initial spawn");
     int crossed=0;
     for (const auto& river:world.rivers)
@@ -233,6 +233,41 @@ int main(int argc, char **argv)
 {
     std::ifstream file(argc > 1 ? argv[1] : "Content/Generated/teaching_01.scene");
     require(world.load(file), "load");
+    if (argc==3 && std::string(argv[2])=="--environment-fixture")
+    {
+        // Template-independent walking test from Tools/test_environment.py.
+        int poles=0,trees=0;
+        for (const auto& box : world.boxes)
+        {
+            if (box.tag!="pole" && box.tag!="avenue") continue;
+            require(!world.moveTo(box.x,box.y),"street obstacle");
+            if (box.tag=="pole") ++poles;
+            else ++trees;
+        }
+        require(poles>0 && trees>0,"roadside objects");
+        world.reset();
+        go(50,0);
+        go(-50,0);
+        std::cout<<"PASS: streetlight and tree collision, parking aisle and plaza crossing\n";
+        return 0;
+    }
+    if (argc==3 && std::string(argv[2])=="--street-fixture")
+    {
+        // Deterministic outline-only scene from Tools/test_streets.py.
+        require(world.sites.size()==1 && world.multi,"no template buildings");
+        go(13,10);
+        require(!world.moveTo(0,15),"river bank");
+        require(!world.moveTo(-1.22f,1.59f),"slanted guardrail");
+        go(13,-6);
+        go(20,-6);
+        go(20,0);
+        require(!world.moveTo(25,0),"outer wall");
+        require(!world.moveTo(19,5),"recess wall");
+        go(17,0);
+        go(17,6);
+        std::cout<<"PASS: angled bridge, rails, open entrance and concave lobby\n";
+        return 0;
+    }
     if (world.multi)
     {
         checkCampus();
