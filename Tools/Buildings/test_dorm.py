@@ -75,7 +75,7 @@ class DormTests(unittest.TestCase):
     def test_courtyard_pairs(self):
         data=self.plan()
         count=sum('window' in r for r in data['rooms'])
-        for key,per_bay in [('Frame',5),('Blade',7),('Frost',2),('Screen',1),
+        for key,per_bay in [('Frame',5),('Vent',1),('Blade',0),('Frost',2),('Screen',1),
                             ('Fan',1),('Soffit',1),('Hanger',3)]:
             total=sum(b[0]==key for b in data['boxes'])
             if key=='Frame':
@@ -95,6 +95,19 @@ class DormTests(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 self.plan()
             c[key]=prev
+
+    def test_filtered_vents_follow_courtyard_dimensions(self):
+        self.cfg['facade']['courtyard']['vent_height']=.48
+        plan=self.plan()
+        self.assertEqual(plan['vent_height'],.48)
+        for mat,a,b,p,q,z,h in plan['boxes']:
+            if mat=='Vent':
+                self.assertAlmostEqual(h-z,.48,places=5)
+                self.assertAlmostEqual(q-p,.131,places=5)
+        del self.cfg['facade']['courtyard']
+        for key in ('Frame','Screen'):
+            del self.cfg['facade']['surfaces'][key]
+        self.assertIsNone(self.plan()['vent_height'])
 
     def test_facade_validation(self):
         for section,key,bad in [('facade','pipe_diameter',.4),('facade','ac_size',[.75,.29,1.3]),

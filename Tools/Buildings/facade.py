@@ -61,10 +61,9 @@ def courtyard_bay(f,piece,x1,x2,edge,z,top,rail,bay,require):
         put('Masonry',l,r,-.12,.095,0,top-z)
     for bottom,cap in ((0,vent),(low-.15,low),(high,top-z)):
         put('Masonry',a,b,-.12,.095,bottom,cap)
-    put('Vent',a,b,-.07,-.045,vent,low-.15)
-    for i in range(7):
-        level=vent+c['vent_height']*(i+.44)/7
-        put('Blade',a,b,-.01,.061,level,level+.024)
+    # Recessed, opaque grille. A filtered material draws all seven blades
+    # on the front face, eliminating the thin silhouettes and their cull pop.
+    put('Vent',a,b,-.07,.061,vent,low-.15)
     for x in (a,b-.042):
         put('Frame',x,x+.042,-.064,-.005,low,high)
     split=high-.31

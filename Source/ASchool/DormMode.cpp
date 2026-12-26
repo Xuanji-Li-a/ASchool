@@ -206,6 +206,24 @@ void ADormWalker::FollowRoute(float Seconds)
 #endif
     auto* Move=GetCharacterMovement();
     const auto& P=Route[Target];
+    // Optional repeatable subpixel motion for comparing facade filtering in game frames.
+    static const bool bSweep=FParse::Param(FCommandLine::Get(),TEXT("DormFacadeSweep"));
+    if (bSweep)
+    {
+        if (!bInspect) ToggleFlight();
+        View=FRotator(0,P.Yaw,0);
+        const int32 Frame=Hold++-40;
+        const bool bClose=Frame>=24;
+        const FVector Offset=bClose ? FVector(3400,650,-4) : FVector(0,0,804+1.6*Frame);
+        SetActorLocation(P.Feet+View.RotateVector(Offset));
+        if ((Frame>=0 && !bClose) || Frame==64)
+        {
+            const FString Name=bClose ? TEXT("Near.png") : FString::Printf(TEXT("Rise%02d.png"),Frame);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir()/TEXT("Preview/Y19/Sweep")/Name,false,false);
+        }
+        if (Frame>65) FPlatformMisc::RequestExit(false);
+        return;
+    }
     const FVector Delta=P.Feet+FVector(0,0,92)-GetActorLocation();
     const double Dist=Delta.Size2D();
     Elapsed+=Seconds;

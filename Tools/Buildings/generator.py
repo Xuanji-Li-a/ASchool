@@ -375,6 +375,7 @@ def compile_plan(cfg, campus):
     point(spawn,-edge-4,0)
     return dict(reference=ref, size=[L,W,H], floors=n, bays=xs, rooms=rooms, boxes=boxes, controls=controls,
                 furniture=furnishing,surfaces=finish['surfaces'] if finish else {},
+                vent_height=(finish or {}).get('courtyard',{}).get('vent_height'),
                 route=route, spawn=route[0][:3], signs=signs, stair_rise=rise, clear_height=clear,
                 room_depth=depth, roof_height=parapet, stairs=stairs)
 

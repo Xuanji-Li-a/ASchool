@@ -35,17 +35,55 @@ colors=dict(Wall='EEE9DE',Shell='EBE4D6',Tint='A9BFBC',Accent='247979',Stone='C0
             BathDoor='438684',Wood='BE8956',Trim='758481',Mirror='88ABBA',
             Iron='36515A',Oak='AB754B',Maple='E2BA84',Linen='FCF5E4',Strip='FFF2CD',
             Denim='517B99',Sage='83A594',Rust='C48566',Pad='315A58',ClayBook='AE5944')
+if data.get('vent_height'):
+    colors['Vent']='FFFFFF'
+
+
+def vent_pattern(height):
+    # Integrate the repeating rectangular profile over the pixel footprint.
+    # At <= 2.3 pixels per pitch use the mean coverage, independent of phase.
+    def tint(slot):
+        color=data['surfaces'][slot]['color']
+        return ','.join(f'{(int(color[i:i+2],16)/255)**2.2:.7f}' for i in (0,2,4))
+    return f"""
+        float pitch={height:.7f}/7.0;
+        float duty=.024/pitch;
+        float phase=(1-P.y)*7-.44;
+        float footprint=max(fwidth(phase),.001);
+        float detail=1-smoothstep(.18,.44,footprint);
+        float3 eye=Parameters.CameraVector;
+        float slope=eye.z/max(.15,abs(dot(eye,Parameters.TangentToWorld[2])));
+        // View-dependent reveal of the blade's top or underside.
+        float reveal=clamp(slope*.071/pitch,duty-1,1-duty);
+        float2 width=float2(duty,duty+abs(reveal));
+        float2 lo=phase+float2(0,max(0,-reveal))-footprint*.5;
+        float2 hi=lo+footprint;
+        float2 area=(floor(hi)-floor(lo))*width+min(frac(hi),width)-min(frac(lo),width);
+        float2 cover=lerp(width,saturate(area/footprint),detail);
+        float3 blade=float3({tint('Cladding')})*.88;
+        float edge=min(min(P.x,1-P.x),min(P.y,1-P.y));
+        float cavity=lerp(.10,.38,smoothstep(.0,.13,edge));
+        float3 back=float3({tint('Metal')})*cavity;
+        float underside=lerp(.19,.69,smoothstep(-.06,.06,slope));
+        // Keep dark gaps visible in the average after tone mapping.
+        float lit=cover.x+(cover.y-cover.x)*underside;
+        float3 linearMix=lerp(back,blade,lit);
+        float3 perceived=lerp(sqrt(back),sqrt(blade),lit);
+        return lerp(perceived*perceived,linearMix,.32+.68*detail);"""
 
 
 def pattern(name,mat,paint):
-    if name not in ('Tile','Wood','Oak','Maple','Floor','Fan','Frost'):
+    if name not in ('Tile','Wood','Oak','Maple','Floor','Fan','Frost','Vent'):
         return None
     # Analytic material detail. Filter out subpixel lines on distant floors.
     node=mat.create_material_expression(paint,ue.MaterialExpressionCustom,-890,40)
     param=ue.CustomInput()
     param.set_editor_property('input_name','P')
     node.set_editor_property('inputs',[param])
-    if name=='Fan':
+    if name=='Vent':
+        source=ue.MaterialExpressionTextureCoordinate
+        code=vent_pattern(data['vent_height'])
+    elif name=='Fan':
         source=ue.MaterialExpressionTextureCoordinate
         code="""float2 q=P-.5;
         float r=length(q);
@@ -92,7 +130,7 @@ def material(name):
     detail=pattern(name,mat,paint)
     rgb=[(int(colors[name][i:i+2],16)/255)**2.2 for i in (0,2,4)]
     # Low-cost ambient fill for the enclosed whitebox, shared by all six floors.
-    fill={'Floor':.115,'Lawn':.035,'Tread':.19,'Panel':2.3,'Strip':1.6,'Frost':.22}.get(name,.155)
+    fill={'Floor':.115,'Lawn':.035,'Tread':.19,'Panel':2.3,'Strip':1.6,'Frost':.22,'Vent':.042}.get(name,.155)
     for y0,power,prop in [(-200,1.,ue.MaterialProperty.MP_BASE_COLOR),
                           (80,fill,ue.MaterialProperty.MP_EMISSIVE_COLOR)]:
         node=mat.create_material_expression(paint,ue.MaterialExpressionConstant3Vector,-340,y0)
@@ -111,10 +149,12 @@ def material(name):
         paint.set_editor_property('blend_mode',ue.BlendMode.BLEND_TRANSLUCENT)
         paint.set_editor_property('translucency_lighting_mode',ue.TranslucencyLightingMode.TLM_SURFACE)
         scalar(.28,ue.MaterialProperty.MP_OPACITY,320)
-    scalar({'Metal':.32,'Glass':.12,'Frost':.21,'Tile':.45,'Porcelain':.29,'Mirror':.1,
+    scalar({'Metal':.32,'Glass':.12,'Frost':.21,'Vent':.56,'Tile':.45,'Porcelain':.29,'Mirror':.1,
             'Wood':.54,'Maple':.5,'Oak':.54,'Iron':.43}.get(name,.82),ue.MaterialProperty.MP_ROUGHNESS,-40)
     if name in ('Metal','Mirror','Iron'):
         scalar(.35 if name=='Iron' else .62,ue.MaterialProperty.MP_METALLIC,260)
+    if name=='Vent':
+        scalar(.14,ue.MaterialProperty.MP_SPECULAR,260)
     mat.recompile_material(paint)
     ensure(LIB.save_loaded_asset(paint,False),'Cannot persist '+name)
     return paint
@@ -146,7 +186,7 @@ def transform(bounds):
 groups=collections.defaultdict(list)
 for mat,*bounds in data['boxes']:
     mode='Static'
-    if mat in ('Louvre','Bracket','Baluster','Blade','Hanger','Fan'):
+    if mat in ('Louvre','Bracket','Baluster','Hanger','Fan'):
         mode='FineExterior'
     elif mat in ('Pipe','Unit','Fascia','Soffit'):
         mode='Exterior'
@@ -172,8 +212,8 @@ paints=import_surfaces.build(data.get('surfaces',{}),imp.DST+'/Materials',origin
 paints.update({key:material(key) for key in colors if key not in paints})
 shapes={'PorcelainRound':('Cylinder','Porcelain'),'ChromeRound':('Cylinder','Trim'),
         'Pipe':('Cylinder','Cladding'),'Bracket':('Cube','Metal'),'Baluster':('Cube','Metal'),
-        'Unit':('Cube','Shell'),'Louvre':('Cube','Cladding'),'Vent':('Cube','Metal'),
-        'Blade':('Cube','Cladding'),
+        'Unit':('Cube','Shell'),'Louvre':('Cube','Cladding'),
+        'Vent':('Cube','Vent' if data.get('vent_height') else 'Metal'),
         'Soffit':('Cube','Shell'),'Hanger':('Cube','Metal'),
         'PorcelainBowl':('Sphere','Porcelain'),'Pillow':('Sphere','Linen')}
 for (mode,name),rows in groups.items():
@@ -198,7 +238,7 @@ for (mode,name),rows in groups.items():
     if name in ('Panel','Strip') or mode in ('Furniture','Detail','FineExterior','Exterior'):
         comp.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
     if mode=='FineExterior':
-        comp.set_cull_distances(0,8500 if name in ('Baluster','Blade','Fan') else 3300)
+        comp.set_cull_distances(0,8500 if name in ('Baluster','Fan') else 3300)
     if mode in ('Furniture','Detail'):
         comp.set_cull_distances(0,1600 if mode=='Detail' else 4500)
     comp.add_instances(transforms, False, False, False)

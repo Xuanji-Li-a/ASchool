@@ -7,6 +7,7 @@
 | 调整立面、材质、房型和家具 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [参数与生成说明](Docs/DormY19.md) |
 | 共享 PBR 材质库 | [UE 资源](Content/ASchool/Shared/Surfaces) · [纹理清单、生成与复用](Tools/SurfaceLibrary/README.md) |
 | 生成与测试 | [BuildY19.bat](BuildY19.bat) · [CheckY19.bat](CheckY19.bat) |
+| 问题排查与复盘 | [开发经验记录](Docs/DevelopmentNotes.md) |
 | 校园标定与漫游 | [Layout.bat](Layout.bat) · [PlayJiading.bat](PlayJiading.bat) |
 | 模型提取和旧示例编辑器 | [Tools/Launchers](Tools/Launchers) |
 | 实测记录与仓库整理 | [空白采集表](Docs/Fieldwork/Youyuan19-20.html) · [项目目录与提交清单](Docs/Workspace.md) |
