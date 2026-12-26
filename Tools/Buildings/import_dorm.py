@@ -31,18 +31,20 @@ for actor in ACTORS.get_all_level_actors():
 colors=dict(Wall='EEE9DE',Shell='EBE4D6',Tint='A9BFBC',Accent='247979',Stone='C0BEAE',
             Floor='C2C8C7',Lawn='90A980',Rail='81949A',Tread='CFC7B6',Panel='FFF7E2',
             Glass='80BCD1',Metal='36474B',Tile='B2CFCC',Porcelain='F3F1E6',
-            BathDoor='438684',Wood='BE8956',Trim='758481',Mirror='88ABBA')
+            BathDoor='438684',Wood='BE8956',Trim='758481',Mirror='88ABBA',
+            Iron='36515A',Oak='AB754B',Maple='E2BA84',Linen='FCF5E4',Strip='FFF2CD',
+            Denim='517B99',Sage='83A594',Rust='C48566',Pad='315A58',ClayBook='AE5944')
 
 
 def pattern(name,mat,paint):
-    if name not in ('Tile','Wood','Floor'):
+    if name not in ('Tile','Wood','Oak','Maple','Floor'):
         return None
     # Analytic material detail. Filter out subpixel lines on distant floors.
     node=mat.create_material_expression(paint,ue.MaterialExpressionCustom,-890,40)
     param=ue.CustomInput()
     param.set_editor_property('input_name','P')
     node.set_editor_property('inputs',[param])
-    if name=='Wood':
+    if name in ('Wood','Oak','Maple'):
         source=ue.MaterialExpressionTextureCoordinate
         code="""float a=P.x*150+sin(7*P.y+sin(P.x*30))*1.9;
         float g=sin(a+sin(a*1.31))*.048+sin(a*3.42)*.025+sin(a*.21)*.06;
@@ -74,7 +76,7 @@ def material(name):
     detail=pattern(name,mat,paint)
     rgb=[(int(colors[name][i:i+2],16)/255)**2.2 for i in (0,2,4)]
     # Low-cost ambient fill for the enclosed whitebox, shared by all six floors.
-    fill={'Floor':.115,'Lawn':.035,'Tread':.19,'Panel':2.3}.get(name,.155)
+    fill={'Floor':.115,'Lawn':.035,'Tread':.19,'Panel':2.3,'Strip':1.6}.get(name,.155)
     for y0,power,prop in [(-200,1.,ue.MaterialProperty.MP_BASE_COLOR),
                           (80,fill,ue.MaterialProperty.MP_EMISSIVE_COLOR)]:
         node=mat.create_material_expression(paint,ue.MaterialExpressionConstant3Vector,-340,y0)
@@ -94,9 +96,9 @@ def material(name):
         paint.set_editor_property('translucency_lighting_mode',ue.TranslucencyLightingMode.TLM_SURFACE)
         scalar(.22,ue.MaterialProperty.MP_OPACITY,320)
     scalar({'Metal':.32,'Glass':.12,'Tile':.45,'Porcelain':.29,'Mirror':.1,
-            'Wood':.54}.get(name,.82),ue.MaterialProperty.MP_ROUGHNESS,-40)
-    if name in ('Metal','Mirror'):
-        scalar(.62,ue.MaterialProperty.MP_METALLIC,260)
+            'Wood':.54,'Maple':.5,'Oak':.54,'Iron':.43}.get(name,.82),ue.MaterialProperty.MP_ROUGHNESS,-40)
+    if name in ('Metal','Mirror','Iron'):
+        scalar(.35 if name=='Iron' else .62,ue.MaterialProperty.MP_METALLIC,260)
     mat.recompile_material(paint)
     ensure(LIB.save_loaded_asset(paint,False),'Cannot persist '+name)
     return paint
@@ -132,27 +134,45 @@ for index,control in enumerate(data['controls'],1):
     groups['Target',control['kind']].append((transform(control['target']),index,0))
     for mat,*bounds in control['parts']:
         groups['Slide',mat].append((transform(bounds),index,control['travel']*100))
+beds=data.get('furniture')
+if beds:
+    unit=beds['module']
+    for u,v,z0,du,dv,palette in beds['instances']:
+        def place(a,b,d,e,lo,hi):
+            return transform([*sorted((u+du*d,u+du*e)),*sorted((v+dv*a,v+dv*b)),z0+lo,z0+hi])
+        # One collision volume per bed, independent of visible detail.
+        proxy=place(0,unit['length'],0,unit['width'],0,unit['height'])
+        groups['Blocker','Metal'].append((proxy,0,0))
+        for name,fine,*bounds in unit['parts']:
+            if name=='Duvet':
+                name=('Denim','Sage','Rust')[palette]
+            groups['Detail' if fine else 'Furniture',name].append((place(*bounds),0,0))
 paints={key:material(key) for key in colors}
 shapes={'PorcelainRound':('Cylinder','Porcelain'),'ChromeRound':('Cylinder','Trim'),
-        'PorcelainBowl':('Sphere','Porcelain')}
+        'PorcelainBowl':('Sphere','Porcelain'),'Pillow':('Sphere','Linen')}
 for (mode,name),rows in groups.items():
     actor=spawn(batch_class,mode+'_'+name)
     comp=actor.get_component_by_class(ue.InstancedStaticMeshComponent)
     transforms,ids,travel=map(list,zip(*rows))
-    if mode!='Static':
+    if mode in ('Slide','Target'):
         actor.set_editor_property('controls',ids)
     if mode=='Slide':
         actor.set_editor_property('travel',travel)
         comp.set_mobility(ue.ComponentMobility.MOVABLE)
     if mode=='Target':
         actor.set_editor_property('kind',name)
+    if mode=='Static' and name=='Panel':
+        actor.set_editor_property('kind','Ceiling')
+    if mode in ('Target','Blocker'):
         comp.set_visibility(False)
     shape,paint=shapes.get(name,('Cube',name))
     comp.set_static_mesh(cube if shape=='Cube' else LIB.load_asset('/Engine/BasicShapes/'+shape))
     comp.set_material(0,paints['Metal' if mode=='Target' else paint])
-    comp.set_cast_shadow(mode!='Target' and name not in ('Lawn','Panel','Glass'))
-    if name=='Panel':
+    comp.set_cast_shadow(mode not in ('Target','Blocker','Detail') and name not in ('Lawn','Panel','Glass','Strip'))
+    if name=='Panel' or mode in ('Furniture','Detail'):
         comp.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+    if mode in ('Furniture','Detail'):
+        comp.set_cull_distances(0,1600 if mode=='Detail' else 4500)
     comp.add_instances(transforms, False, False, False)
     ensure(comp.get_instance_count()==len(transforms),name+' incomplete instances')
     actor.modify()
@@ -176,6 +196,7 @@ ensure(LEVELS.save_current_level(),'Could not save Y19')
 (out/'route.txt').write_text(''.join('%.4f %.4f %.4f %.5f %s\n'%(*world(u,v,h),yaw+angle,label)
                                      for u,v,h,angle,label in data['route']),encoding='ascii')
 report=dict(level=level,revision=revision,batches=len(groups),instances=sum(map(len,groups.values())),
+            beds=len(beds['instances']) if beds else 0,
             controls=len(data['controls']),interactions=sum(r[4].startswith(('Open','Close')) for r in data['route']),
             route=len(data['route']),rooms=sum(r['kind']=='room' for r in data['rooms']))
 (ROOT/'Saved/Y19.json').write_text(json.dumps(report),encoding='utf8')

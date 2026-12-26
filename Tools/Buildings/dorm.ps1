@@ -38,10 +38,12 @@ $plan = Get-Content -Raw Build/Y19/plan.json | ConvertFrom-Json
 if ($plan.revision -ne $report.revision) { throw "Plan and exported level differ. Rebuild Y19." }
 New-Item -ItemType Directory -Force -Path "$root\Preview\Y19" | Out-Null
 $log="$root\Saved\Logs\Y19Check.log"
+$panels = @($plan.boxes | Where-Object { $_[0] -eq 'Panel' }).Count
 & $cmdEditor $project $map -game -RenderOffscreen -DormCheck -ResX=1600 -ResY=900 -ForceRes -windowed -NoSound -NoSplash -unattended -NoVSync "-ExecCmds=quitafter 190" "-abslog=$log"
 if ($LASTEXITCODE -or !(Select-String -Path $log -Pattern "Y19 walked $($report.route) points") -or
+    !$panels -or !(Select-String -Path $log -Pattern "Y19 lighting $panels anchors, pool peak ([1-9]|1[0-2])\b") -or
     !(Select-String -Path $log -Pattern "Y19 controls $($report.controls)") -or
     !(Select-String -Path $log -Pattern 'Y19 doorway protected') -or
     @(Select-String -Path $log -Pattern 'Y19 interaction (Open|Close)').Count -ne $report.interactions -or
     (Select-String -Path $log -Pattern 'Y19/Materials/.*missing bUsedWithInstancedStaticMeshes|Failed to compile Material.*/Y19/')) { throw "Walk or material check failed. Check $log" }
-Select-String -Path $log -Pattern 'Y19 (sample|walked|interaction)' | ForEach-Object { Write-Host $_.Line }
+Select-String -Path $log -Pattern 'Y19 (sample|walked|interaction|lighting)' | ForEach-Object { Write-Host $_.Line }

@@ -1,10 +1,10 @@
-# ASchool V0.6.2 · 友园 19 号楼参数化宿舍
+# ASchool V0.6.3 · 友园 19 号楼参数化宿舍
 
-双击 [PlayY19.bat](PlayY19.bat) 进入独立关卡。走近房门、卫生间门、阳台门或窗户，用准星瞄准可动扇，按 E 或鼠标左键开关。F 切换飞行，R 回到入口。首次从源码构建请先运行 [BuildY19.bat](BuildY19.bat)。
+双击 [PlayY19.bat](PlayY19.bat) 进入独立关卡。首层进门左转走到尽头，右手最后一间是四人间，倒数第二间是二人间。瞄准门窗按 E 或鼠标左键开关。F 切换飞行，F7 切换局部照明，R 回到入口。首次从源码构建请先运行 [BuildY19.bat](BuildY19.bat)。
 
 | 工作内容 | 入口 |
 |---|---|
-| 调整房型和尺寸 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [房型与生成说明](Docs/DormY19.md) |
+| 调整房型、家具尺寸和床位 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [房型与生成说明](Docs/DormY19.md) |
 | 生成与测试 | [BuildY19.bat](BuildY19.bat) · [CheckY19.bat](CheckY19.bat) |
 | 校园标定与漫游 | [Layout.bat](Layout.bat) · [PlayJiading.bat](PlayJiading.bat) |
 | 模型提取和旧示例编辑器 | [Tools/Launchers](Tools/Launchers) |

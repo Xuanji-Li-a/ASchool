@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "id": "Y19",
   "source": "友园19号楼",
   "units": "m",
@@ -52,6 +52,29 @@
     {"side": "front", "floors": "all", "bays": [1, 2, 17, 18], "template": "standard"},
     {"side": "back", "floors": [1, 2], "bays": [2, 17], "template": "compact"}
   ],
+  "furniture": {
+    "default_layout": "four",
+    "by_template": {"compact": "two"},
+    "overrides": [
+      {"side": "front", "floors": "all", "bays": [1, 18], "layout": "two"}
+    ],
+    "bed": {"length": 2.0, "width": 0.94, "deck_height": 1.76, "rail_height": 0.41},
+    "desk":      {"at": [0.09, 0.06, 0.0],  "size": [1.26, 0.61, 0.75]},
+    "wardrobe":  {"at": [1.42, 0.14, 0.0],  "size": [0.50, 0.64, 1.62]},
+    "bookcase":  {"at": [0.10, 0.06, 0.83], "size": [1.23, 0.24, 0.78], "levels": 2},
+    "layouts": {
+      "four": [
+        {"wall": "left",  "from_entry": 3.20, "inset": 0.025},
+        {"wall": "left",  "from_entry": 5.24, "inset": 0.025},
+        {"wall": "right", "from_entry": 3.20, "inset": 0.025},
+        {"wall": "right", "from_entry": 5.24, "inset": 0.025}
+      ],
+      "two": [
+        {"wall": "left",  "from_entry": 3.45, "inset": 0.045},
+        {"wall": "right", "from_entry": 4.42, "inset": 0.045}
+      ]
+    }
+  },
   "stair": {
     "risers_per_run": 9,
     "tread": 0.30,

@@ -62,6 +62,10 @@ ADormWalker::ADormWalker()
     Eyes->SetRelativeLocation(FVector(0,0,76));
     Eyes->bUsePawnControlRotation=true;
     Eyes->FieldOfView=87;
+    Eyes->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
+    Eyes->PostProcessSettings.AmbientOcclusionIntensity=.82f;
+    Eyes->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
+    Eyes->PostProcessSettings.AmbientOcclusionRadius=54.f;
     bUseControllerRotationYaw=false;
     auto* Move=GetCharacterMovement();
     Move->MaxStepHeight=28;
@@ -74,6 +78,7 @@ void ADormWalker::BeginPlay()
 {
     Super::BeginPlay();
     ReadSlides();
+    ReadCeilingLights();
     Start=GetActorLocation();
     StartView=GetActorRotation();
     StartView.Pitch=11;
@@ -135,6 +140,12 @@ void ADormWalker::Tick(float Seconds)
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
     UpdateSlides(Seconds);
+    if (PC->WasInputKeyJustPressed(EKeys::F7))
+    {
+        bUseLights=!bUseLights;
+        PreviousLightEye.Z=-1.e8;
+    }
+    RefreshLights();
     if (PC->WasInputKeyJustPressed(EKeys::Escape) && GetWorld()->WorldType==EWorldType::Game)
         FPlatformMisc::RequestExit(false);
 #if !UE_BUILD_SHIPPING
@@ -240,7 +251,12 @@ void ADormWalker::FollowRoute(float Seconds)
     }
     else if (P.Label!=TEXT("-"))
     {
-        View=FRotator(P.Label==TEXT("Outside")?11.:(P.Label==TEXT("Bath")?-30.:(P.Label==TEXT("Stair")?-12.:0.)),P.Yaw,0);
+        double Pitch=0;
+        if (P.Label==TEXT("Outside")) Pitch=11.;
+        if (P.Label==TEXT("Bath")) Pitch=-30.;
+        if (P.Label==TEXT("Stair") || P.Label==TEXT("Desk")) Pitch=-12.;
+        if (P.Label==TEXT("Room") || P.Label==TEXT("Twin")) Pitch=-7.;
+        View=FRotator(Pitch,P.Yaw,0);
         const double Now=FPlatformTime::Seconds();
         if (Hold>=55) Timings.Add((Now-LastFrame)*1000);
         LastFrame=Now;
@@ -261,6 +277,7 @@ void ADormWalker::FollowRoute(float Seconds)
         AddActorWorldOffset(FVector(0,0,250));
         ToggleFlight();
         UE_LOG(LogTemp,Display,TEXT("Y19 walked %d points, landed delta %.1f cm"),Target,FVector::Distance(LastWalk,GetActorLocation()));
+        UE_LOG(LogTemp,Display,TEXT("Y19 lighting %d anchors, pool peak %d"),CeilingLights.Num(),LocalLights.Num());
         FPlatformMisc::RequestExit(false);
     }
 }

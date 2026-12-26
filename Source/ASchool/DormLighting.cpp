@@ -1,0 +1,72 @@
+#include "DormMode.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "EngineUtils.h"
+
+void ADormWalker::ReadCeilingLights()
+{
+    for (TActorIterator<ADormBatch> It(GetWorld()); It; ++It)
+    {
+        if (It->Kind!=TEXT("Ceiling")) continue;
+        const auto* Fixtures=CastChecked<UInstancedStaticMeshComponent>(It->GetRootComponent());
+        for (int32 i=0;i<Fixtures->GetInstanceCount();++i)
+        {
+            FTransform At;
+            Fixtures->GetInstanceTransform(i,At,true);
+            CeilingLights.Add(At.GetLocation()-FVector(0,0,9));
+        }
+    }
+}
+
+// Use the saved panel positions, including those over the hall and washrooms.
+// A smooth cutoff at the first unallocated fixture keeps the nearest lights stable.
+void ADormWalker::RefreshLights()
+{
+    const FVector Eye=GetActorLocation()+FVector(0,0,76);
+    if (FVector::DistSquared(Eye,PreviousLightEye)<4.) return;
+    PreviousLightEye=Eye;
+    constexpr int32 Limit=12;
+    constexpr double Range=850.;
+    struct FNearby { int32 Index; double Distance, Vertical; };
+    TArray<FNearby,TInlineAllocator<40>> Nearby;
+    if (bUseLights)
+    {
+        for (int32 i=0;i<CeilingLights.Num();++i)
+        {
+            const FVector Offset=CeilingLights[i]-Eye;
+            if (Offset.Z < -40. || Offset.Z>315. || Offset.SizeSquared2D()>=Range*Range) continue;
+            const double Vertical=FMath::SmoothStep(-40.,45.,Offset.Z)*(1.-FMath::SmoothStep(255.,315.,Offset.Z));
+            Nearby.Add({i,Offset.Size2D(),Vertical});
+        }
+    }
+    Nearby.Sort([](const FNearby& A,const FNearby& B){return A.Distance<B.Distance;});
+    const int32 Count=FMath::Min(Limit,Nearby.Num());
+    const double Edge=Nearby.Num()>Limit ? Nearby[Limit].Distance : Range;
+    for (int32 i=0;i<Count;++i)
+    {
+        if (i==LocalLights.Num())
+        {
+            auto* Spot=NewObject<USpotLightComponent>(this);
+            Spot->SetMobility(EComponentMobility::Movable);
+            Spot->SetCastShadows(false);
+            Spot->SetIntensityUnits(ELightUnits::Candelas);
+            Spot->SetAttenuationRadius(375.f);
+            Spot->SetInnerConeAngle(25.f);
+            Spot->SetOuterConeAngle(48.f);
+            Spot->SetSourceRadius(13.f);
+            Spot->SetLightColor(FLinearColor(1.f,.91f,.80f));
+            Spot->SetSpecularScale(.22f);
+            Spot->SetVolumetricScatteringIntensity(0.f);
+            Spot->SetWorldRotation(FRotator(-90.,0.,0.));
+            Spot->RegisterComponent();
+            LocalLights.Add(Spot);
+        }
+        auto* Spot=LocalLights[i].Get();
+        const FNearby& Point=Nearby[i];
+        const double Fade=1.-FMath::SmoothStep(Edge*.60,Edge,Point.Distance);
+        Spot->SetWorldLocation(CeilingLights[Point.Index]);
+        Spot->SetIntensity(9.f*Point.Vertical*Fade);
+        Spot->SetVisibility(true);
+    }
+    for (int32 i=Count;i<LocalLights.Num();++i) LocalLights[i]->SetVisibility(false);
+}

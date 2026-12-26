@@ -24,7 +24,7 @@ class DormTests(unittest.TestCase):
     def test_passages(self):
         data = self.plan()
         self.assertEqual(sum(r['kind']=='room' for r in data['rooms']), 176)
-        self.assertEqual(len(data['route']), 93)
+        self.assertEqual(len(data['route']), 112)
         by_floor = {}
         for k in range(data['floors']):
             z = k*self.cfg['structure']['floor_height']
@@ -59,7 +59,69 @@ class DormTests(unittest.TestCase):
                 for part in control['parts']:
                     self.assertGreaterEqual(part[1]+control['travel'], b-.001)
                     self.assertLessEqual(part[2]+control['travel'],room['bounds'][1]+.001)
-        self.assertEqual(sum(r[4].startswith(('Open','Close')) for r in data['route']),14)
+        self.assertEqual(sum(r[4].startswith(('Open','Close')) for r in data['route']),16)
+
+    def test_berths_and_clearances(self):
+        data=self.plan()
+        beds=data['furniture']
+        self.assertEqual(len(beds['instances']),672)
+        seats=[]
+        for room in data['rooms']:
+            if room['kind']!='room':
+                self.assertNotIn('furniture',room)
+                continue
+            f=room['furniture']
+            seats.append(f['people'])
+            self.assertEqual(len(f['footprints']),f['people'])
+            for a,b,p,q in f['footprints']:
+                self.assertTrue(b<=f['aisle']-.43 or a>=f['aisle']+.43)
+                self.assertGreaterEqual(p-f['entry'],.4)
+                self.assertGreaterEqual(f['window']-q,.43)
+        self.assertEqual((seats.count(4),seats.count(2)),(160,16))
+        unit=beds['module']
+        for mat,detail,a,b,d,e,lo,hi in unit['parts']:
+            self.assertTrue(0<=a<b<=unit['length'] and 0<=d<e<=unit['width']
+                            and 0<=lo<hi<=unit['height'],mat)
+
+    def test_custom_furniture(self):
+        cfg=self.cfg['furniture']
+        cfg['overrides'].append(dict(side='back',floors=[3],bays=[5],layout='two'))
+        cfg['layouts']['two'][0]['from_entry']=3.6
+        cfg['desk']['size'][0]=1.18
+        cfg['wardrobe']['at'][0]=1.39
+        cfg['bookcase']['levels']=3
+        data=self.plan()
+        self.assertEqual(len(data['furniture']['instances']),670)
+        room=next(r for r in data['rooms'] if (r['floor'],r['side'],r['bay'])==(3,'back',5))
+        self.assertEqual(room['furniture']['layout'],'two')
+        self.assertIn('bath',room)
+        self.assertAlmostEqual(room['furniture']['footprints'][0][2],4.92)
+        parts=data['furniture']['module']['parts']
+        self.assertIn(['Maple',0,.09,1.27,.06,.67,.704,.75],parts)
+        self.assertEqual(sum(p[0]=='ClayBook' for p in parts),3)
+        self.assertTrue(any(p[0]=='Oak' and p[2]==1.39 for p in parts))
+
+    def test_invalid_furniture(self):
+        for part,key,value,message in [
+            ('desk','size',[1.4,.61,.75],'overlaps'),
+            ('bookcase','levels',5,'compartments'),
+            ('wardrobe','size',[.7,.64,1.62],'does not fit'),
+            ('by_template','typo','two','Unknown room type'),
+            ('layouts','four',[],'2 or 4'),
+            ('slot','from_entry',2,'entry'),
+            ('slot','from_entry',4,'overlapping beds'),
+            ('slot','from_entry',6,'balcony approach'),
+            ('slot','inset',.55,'aisle')]:
+            with self.subTest(part=part,value=value), self.assertRaisesRegex(ValueError,message):
+                self.cfg=json.loads(CONFIG.read_bytes())
+                cfg=self.cfg['furniture']
+                target=cfg['layouts']['four'][0] if part=='slot' else cfg[part]
+                target[key]=value
+                self.plan()
+        self.cfg=json.loads(CONFIG.read_bytes())
+        self.cfg['furniture']['overrides'].append(dict(side='back',floors=[1],bays=[3],layout='two'))
+        with self.assertRaisesRegex(ValueError,'No sleeping room'):
+            self.plan()
 
     def test_reject_conflicts(self):
         for bays in ([3],[17],[9]):
@@ -97,6 +159,11 @@ class DormTests(unittest.TestCase):
                 self.assertAlmostEqual(b-a,slide['travel'],delta=.00002)
 
     def test_legacy(self):
+        self.cfg['schema']=2
+        del self.cfg['furniture']
+        old=self.plan()
+        self.assertIsNone(old['furniture'])
+        self.assertEqual(len(old['route']),93)
         self.cfg['schema']=1
         for key in ('default_room','room_types','assignments'):
             del self.cfg[key]

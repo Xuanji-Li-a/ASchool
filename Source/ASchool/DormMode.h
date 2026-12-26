@@ -72,6 +72,13 @@ private:
     int32 LookAtSlide() const;
     bool UseSlide(int32 Id);
     void UpdateSlides(float Seconds);
+    void ReadCeilingLights();
+    void RefreshLights();
+    TArray<FVector> CeilingLights;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USpotLightComponent>> LocalLights;
+    FVector PreviousLightEye=FVector(0,0,-1.e8);
+    bool bUseLights=true;
     FVector Start, LastWalk;
     FRotator View, StartView;
     bool bInspect=false;

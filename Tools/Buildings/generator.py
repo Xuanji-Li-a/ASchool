@@ -5,9 +5,9 @@ import json
 import math
 import sys
 if __package__:
-    from . import fittings
+    from . import fittings, furniture
 else:
-    import fittings
+    import fittings, furniture
 
 ROOT = Path(__file__).resolve().parents[2]
 CAMPUS = ROOT/'Data/Jiading/campus.json'
@@ -62,8 +62,9 @@ def compile_plan(cfg, campus):
     if cfg.get('schema')==1:
         cfg=dict(cfg,schema=2,room_types={'standard':dict(bathroom=None,window_width=None,rail_height=1.1)},
                  default_room='standard',assignments=[])
-    fields(cfg, 'schema id units source provenance envelope structure layout openings stair room_types default_room assignments')
-    require((cfg['schema'],cfg['id'],cfg['units']) == (2,'Y19','m'), 'Expected Y19 schema 2 in metres')
+    fields(cfg, 'schema id units source provenance envelope structure layout openings stair room_types default_room assignments'
+           + (' furniture' if cfg.get('schema')==3 else ''))
+    require(cfg['schema'] in (2,3) and (cfg['id'],cfg['units']) == ('Y19','m'), 'Expected Y19 schema 2/3 in metres')
     ref = reference(campus, cfg['source'])
     env, st, plan, op, steps = (cfg[k] for k in ('envelope','structure','layout','openings','stair'))
     fields(env, 'length width height')
@@ -234,7 +235,9 @@ def compile_plan(cfg, campus):
                 piece('Accent',x1,x2,edge,edge+1.2,top,top+slab)
                 signs.append([mid,-facade-.016,z+dh+(clear-dh)/2,min(.48,(clear-dh)*.72),'Y19'])
                 continue
-            piece('Panel',mid-.55,mid+.55,inner-depth*.52,inner-depth*.52+.25,top-.04,top)
+            for fraction in ((.39,.78) if kind=='room' and cfg['schema']==3 else (.48,)):
+                y=half+wall+depth*fraction
+                piece('Panel',mid-.55,mid+.55,y-.125,y+.125,top-.04,top)
             template_name=assignments.pop((k+1,side,b),cfg['default_room']) if kind=='room' else None
             template=cfg['room_types'][template_name] if template_name else dict(bathroom=None,window_width=None,rail_height=1.15)
             win=template['window_width'] or default_win
@@ -254,6 +257,12 @@ def compile_plan(cfg, campus):
             fittings.furnish(rooms[-1],template,piece,controls,z,top,half,wall,inner,facade,
                               edge,op,win,require)
     require(not assignments, f'Room assignments do not match sleeping rooms: {list(assignments)[:4]}')
+    furnishing=None
+    if cfg['schema']==3:
+        furnishing=furniture.plan_furniture(cfg['furniture'],rooms,n,count,half,wall,h,clear,
+                                            fields,number,require)
+        require(set(cfg['furniture']['by_template'])<=set(cfg['room_types']),
+                'Unknown room type in furniture.by_template')
     roof=n*h
     box('Floor',-L/2,L/2,-edge,edge,roof-slab,roof)
     for x in (-L/2,L/2-ext):
@@ -274,39 +283,66 @@ def compile_plan(cfg, campus):
     outward=0 if s==1 else 180
     inward=180-outward
     bath=sample.get('bath')
-    across=bath['face']+.94 if bath else half+wall+1.4
+    fit=sample.get('furniture')
+    across=fit['entry'] if fit else (bath['face']+.94 if bath else half+wall+1.4)
+    far=fit['window'] if fit else inner-1.25
     point(door,s*max(0,half-1.2),0,outward,'OpenDoor')
     point(door,s*(half+wall/2),0,outward,'Guard')
-    point(door,s*across,0,outward,'Room')
+    point(door,s*across,0,outward,'-' if fit else 'Room')
     if bath:
         point(bath['door'],s*across,0,inward,'OpenBathroom')
         point(bath['door'],s*(bath['face']-.62),0,inward-24*s,'Bath')
         point(bath['door'],s*across,0,inward,'CloseBathroom')
-    point(sample['window'],s*across,0)
+    if fit:
+        point(fit['aisle'],s*across,0,outward,'Room')
+        point(fit['aisle'],s*fit['study'],0,outward+56,'Desk')
+        point(fit['aisle'],s*far,0)
+    else:
+        point(sample['window'],s*across,0)
     for action in ('OpenWindow','CloseWindow'):
-        point(sample['window'],s*(inner-1.25),0,outward,action)
+        point(sample['window'],s*far,0,outward,action)
     balcony=sample['balcony']
-    point(balcony,s*(inner-1.25),0,outward,'OpenBalcony')
+    point(balcony,s*far,0,outward,'OpenBalcony')
     point(balcony,s*(edge-.56),0,inward-58*s,'Balcony')
     for action in ('CloseBalcony','OpenBalcony'):
         point(balcony,s*(edge-.56),0,inward,action)
-    point(balcony,s*(inner-1.25),0,outward,'CloseBalcony')
-    point(balcony,s*(across+1),0,inward-24*s,'Entry')
-    point(balcony,s*across,0)
+    point(balcony,s*far,0,outward,'CloseBalcony')
+    if fit:
+        point(fit['aisle'],s*far,0,inward,'Entry')
+        point(fit['aisle'],s*across,0)
+    else:
+        point(balcony,s*(across+1),0,inward-24*s,'Entry')
+        point(balcony,s*across,0)
     point(door,s*across,0)
     point(door,s*max(0,half-1.2),0,outward,'CloseDoor')
     point(door,0,0)
-    # Check one additional ground-floor room per template, including the mirrored row.
-    seen={sample['template']}
+    # Check each combination of bathroom and bed layout on the ground floor.
+    def variant(r):
+        return r['template'],r.get('furniture',{}).get('layout')
+    seen={variant(sample)}
+    captured={fit['people']} if fit else set()
     for room in candidates:
-        if room['template'] in seen:
+        if variant(room) in seen:
             continue
-        seen.add(room['template'])
+        seen.add(variant(room))
         side=1 if room['side']=='back' else -1
         face=0 if side==1 else 180
         point(room['door'],0,0)
         point(room['door'],side*max(0,half-1.2),0,face,'OpenDoor')
-        point(room['door'],side*(half+wall+1.),0)
+        furnishing_route=room.get('furniture')
+        if furnishing_route:
+            f=furnishing_route
+            label='-'
+            if f['people'] not in captured:
+                label='Twin' if f['people']==2 else 'Quad'
+                captured.add(f['people'])
+            point(room['door'],side*f['entry'],0)
+            point(f['aisle'],side*f['entry'],0,face,label)
+            point(f['aisle'],side*f['window'],0)
+            point(f['aisle'],side*f['entry'],0)
+            point(room['door'],side*f['entry'],0)
+        else:
+            point(room['door'],side*(half+wall+1.),0)
         point(room['door'],side*max(0,half-1.2),0,face,'CloseDoor')
         point(room['door'],0,0)
     for up in (True,False):
@@ -323,6 +359,7 @@ def compile_plan(cfg, campus):
     point(spawn,0,0)
     point(spawn,-edge-4,0)
     return dict(reference=ref, size=[L,W,H], floors=n, bays=xs, rooms=rooms, boxes=boxes, controls=controls,
+                furniture=furnishing,
                 route=route, spawn=route[0][:3], signs=signs, stair_rise=rise, clear_height=clear,
                 room_depth=depth, roof_height=parapet, stairs=stairs)
 
@@ -331,7 +368,8 @@ def main():
     raw, layout = CONFIG.read_bytes(), CAMPUS.read_bytes()
     result=compile_plan(json.loads(raw), json.loads(layout))
     result['revision']=hashlib.sha256(raw+layout).hexdigest()
-    summary={k:v for k,v in result.items() if k not in ('rooms','boxes','route','controls','signs')}
+    summary={k:v for k,v in result.items() if k not in ('rooms','boxes','route','controls','signs','furniture')}
+    summary['bed_spaces']=len((result['furniture'] or {}).get('instances',[]))
     summary.update(controls=len(result['controls']),bathrooms=sum('bath' in r for r in result['rooms']))
     summary.update(instances=len(result['boxes']), rooms=sum(r['kind']=='room' for r in result['rooms']))
     print(json.dumps(summary,indent=2))
