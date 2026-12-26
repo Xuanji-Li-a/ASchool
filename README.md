@@ -1,6 +1,24 @@
-# ASchool V0.5.3 · 校园道路与环境
+# ASchool V0.6.2 · 友园 19 号楼参数化宿舍
 
-双击 [Layout.bat](Layout.bat) 可在本机浏览器打开编辑器。支持导入导览图、两点定标、移动和旋转楼栋、绘制任意角度的道路、弯道、建筑轮廓和水系。编辑器读写 [Data/campus.json](Data/campus.json)，也可以直接调用 Blender 和 UE5 重建校园。仅编辑平面布局需要 Python 3.10 或更高版本。
+双击 [PlayY19.bat](PlayY19.bat) 进入独立关卡。走近房门、卫生间门、阳台门或窗户，用准星瞄准可动扇，按 E 或鼠标左键开关。F 切换飞行，R 回到入口。首次从源码构建请先运行 [BuildY19.bat](BuildY19.bat)。
+
+| 工作内容 | 入口 |
+|---|---|
+| 调整房型和尺寸 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [房型与生成说明](Docs/DormY19.md) |
+| 生成与测试 | [BuildY19.bat](BuildY19.bat) · [CheckY19.bat](CheckY19.bat) |
+| 校园标定与漫游 | [Layout.bat](Layout.bat) · [PlayJiading.bat](PlayJiading.bat) |
+| 模型提取和旧示例编辑器 | [Tools/Launchers](Tools/Launchers) |
+| 实测记录与仓库整理 | [空白采集表](Docs/Fieldwork/Youyuan19-20.html) · [项目目录与提交清单](Docs/Workspace.md) |
+
+当前室内配置基于估算，独立关卡只读校园标定。修改房型后重新生成即可，无需编辑校园布局。
+
+## 嘉定校区与示例校园
+
+双击 [PlayJiading.bat](PlayJiading.bat) 进入 UE 5.6 嘉定白模。F 切换步行和飞行，WASD 移动，Shift 加速，飞行时 E 上升、Q 下降、T 切换垂直俯视。M 切换局部小地图和全校总览。数字键 1、2、3 定位到图书馆、栋梁桥、桃李桥。二维编辑器里按 B 描路，M 多选。修改后先关闭漫游窗口，再点“生成嘉定白模”更新关卡。原有 PlayUE5.bat 仍进入示例校园。
+
+双击 [Layout.bat](Layout.bat) 进入 2000 × 2400 m 的嘉定校区标定工程。可以搜索楼名和桥名，修正路网、岸线、岛屿和建筑白模。数据写入 [Data/Jiading/campus.json](Data/Jiading/campus.json)。本地模型和底图不随 Git 分发。使用 [JiadingNetwork.bat](Tools/Launchers/JiadingNetwork.bat) 从本地 Blender 模型提取道路和水系，使用 [JiadingBuildings.bat](Tools/Launchers/JiadingBuildings.bat) 提取建筑。详见 [嘉定校区标定指南](Docs/Jiading.md)。
+
+双击 [LayoutDemo.bat](Tools/Launchers/LayoutDemo.bat) 编辑 [原示例校园](Data/campus.json)，可以调用 Blender 和 UE5 重建示例关卡。下文中的游戏场景和性能数据均指示例工程。两种模式平面编辑只需要 Python 3.10 或更高版本和现代浏览器。
 
 **[道路设施、停车场和广场](Docs/Environment.md)** · [路网与轮廓楼](Docs/Streets.md) · [编辑器操作指南](Docs/LayoutEditor.md) · [场地与建筑配置](Docs/Campus.md) · [河流和湖泊参数](Docs/Rivers.md)
 

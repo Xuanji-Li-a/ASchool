@@ -1,8 +1,10 @@
-# ASchool V0.5.3 校园二维布局编辑器
+# ASchool V0.5.6 校园二维布局编辑器
 
 ## 启动
 
-双击根目录的 [Layout.bat](../Layout.bat)，保留命令行窗口。浏览器将打开 [本机编辑器](http://127.0.0.1:8051/)。可以用 Ctrl+C 停止服务。端口被占用时可改用 `python Tools/editor.py --port 8052`。服务只监听本机回环地址。
+双击 [Layout.bat](../Layout.bat) 打开[嘉定白模标定工程](Jiading.md)，默认端口 8051。
+
+以下介绍原示例校园。双击 [LayoutDemo.bat](../Tools/Launchers/LayoutDemo.bat)，保留命令行窗口。浏览器将打开 [示例编辑器](http://127.0.0.1:8052/)。可以用 Ctrl+C 停止服务。端口被占用时可改用 `python Tools/editor.py --sample --port 8053`。服务只监听本机回环地址。
 
 平面编辑只需 Python 3.10 以上版本和现代桌面浏览器。生成三维场景还需要项目原有的 UE 5.6、Visual Studio、Blender 4.5、NumPy 和 Pillow，安装与环境变量见 [README](../README.md)。不需要额外安装 Web 框架。
 
@@ -56,7 +58,7 @@ Delete 删除所选对象。Esc 取消绘制。取消底部的 1 米吸附后可
 
 ## 兼容边界
 
-- `size` 为可选的矩形场地尺寸，单位为米，默认 `[360,340]`，每边 100～1600。最多 64 栋建筑，最多 8 条河、4 个湖。编辑器限制为 512 条手绘道路。
+- `size` 为可选的矩形场地尺寸，单位为米，默认 `[360,340]`，每边 100～5000。最多 64 栋建筑，最多 8 条河、4 个湖。编辑器限制为 512 条手绘道路。
 - 教学楼和宿舍使用原有模板，自定义轮廓楼可进入首层大厅。道路过河需贯穿两岸。河湖不能相交，湖泊不自动架桥。
 - 两维布局检查不保证所有房间均能从出生点步行到达。64 栋是配置和碰撞读取上限，运行性能需针对实际场地测试。
 - 开发回归可依次执行 `.\Build.bat check`、`python Tools/test_config.py -v`、`python Tools/test_editor.py -v` 和 `python Tools/test_streets.py -v`。

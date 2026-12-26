@@ -129,9 +129,9 @@ def height_scale(p,model):
     return round(ratio,8)
 
 
-def validate(data,templates):
+def validate(data,templates,survey=False):
     fields(data,('spawn','buildings'),('streaming','paths','rivers','lakes','size','outlines','environment','spaces'))
-    w,h=(number(v,100,1600)/2 for v in array(data.get('size',[360,340]),2))
+    w,h=(number(v,100,5000)/2 for v in array(data.get('size',[360,340]),2))
     stream=data.get('streaming',dict(load=48,unload=60))
     fields(stream,('load','unload'))
     number(stream['load'],12,100)
@@ -143,7 +143,8 @@ def validate(data,templates):
     for val,limit in zip(spawn,(w-6,h-6,360)):
         number(val,-limit,limit)
     places=array(data['buildings'])
-    check(1<=len(places)+len(array(data.get('outlines',[])))<=64,'expected 1–64 buildings')
+    if not survey:
+        check(1<=len(places)+len(array(data.get('outlines',[])))<=64,'expected 1–64 buildings')
     occupied=[]
     ids=set()
     for p in places:
@@ -173,7 +174,8 @@ def validate(data,templates):
                     return True
             return False
         directions=axes(p['rotation'])
-        check(separate([spawn[:2]],directions),f'{key}: spawn too close')
+        if not survey:
+            check(separate([spawn[:2]],directions),f'{key}: spawn too close')
         for name,other,dirs in occupied:
             check(separate(other,directions+dirs),f'buildings {key} and {name} overlap')
         occupied.append((key,corners,directions))
@@ -222,7 +224,7 @@ def bridge(yard,axis,along,across,span,breadth):
         yard.items[-1]=(*yard.items[-1][:-1],'guard')
 
 
-def landscape(data,templates):
+def landscape(data,templates,survey=False):
     yard=Building(read(DEFAULT))
     B=yard.box
     yard.size=data.get('size',[360,340])
@@ -248,7 +250,7 @@ def landscape(data,templates):
         path((a+c)/2,(b+d)/2,abs(c-a)+5.6,abs(d-b)+5.6)
         if a==c:
             trunks.append((a,min(b,d),max(b,d)))
-    for p in data['buildings']:
+    for p in ([] if survey else data['buildings']):
         m=templates[p['type']]
         x,y=project(p,0,-m.b)
         u,v=project(p,0,-m.b-4.8)
@@ -271,10 +273,10 @@ def landscape(data,templates):
         m=templates[p['type']]
         a,b=m.a+4.5,m.b+max(3.5,1+math.ceil(p['position'][2]/.18)*.36)
         footprints.append((p['id'],[project(p,i*a,j*b) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]]))
-    yard.outlines=streets.outlines(data,footprints)
+    yard.outlines=streets.outlines(data,footprints,check_spawn=not survey)
     yard.paths=paths
-    yard.rivers=compile_channels(data,footprints,paths)
-    yard.lakes=compile_lakes(data,yard.rivers,footprints,paths)
+    yard.rivers=compile_channels(data,footprints,paths,check_spawn=not survey)
+    yard.lakes=compile_lakes(data,yard.rivers,footprints,paths,check_spawn=not survey)
     yard.decks=[]
     yard.walls=[wall for o in yard.outlines for wall in o.walls]
     yard.junctions=streets.junctions(yard.routes)
@@ -284,6 +286,10 @@ def landscape(data,templates):
             yard.decks.extend(span)
             for a,b,c,d in span:
                 yard.walls.extend(((a,b),(c,d)))
+    if survey:
+        # Validate footprints without synthesizing furniture or filling the site.
+        environment.plan({'spaces':data.get('spaces',[])},yard,footprints)
+        return yard
     for river in yard.rivers:
         for crossing in river.bridges:
             bridge(yard,*crossing)
@@ -338,10 +344,13 @@ def landscape(data,templates):
     return yard
 
 
-def prepare(data):
-    templates={'teaching':Building(read(DEFAULT)).build(),'dorm':Dorm(read(DORM)).build()}
-    validate(data,templates)
-    return templates,landscape(data,templates)
+def prepare(data,survey=False):
+    templates={'teaching':Building(read(DEFAULT)),'dorm':Dorm(read(DORM))}
+    if not survey:
+        for model in templates.values():
+            model.build()
+    validate(data,templates,survey)
+    return templates,landscape(data,templates,survey)
 
 
 def compile_scene(data,templates,yard):

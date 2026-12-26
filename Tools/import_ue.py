@@ -163,7 +163,7 @@ def make_material(key,desc,images):
     return asset
 
 
-def static_meshes():
+def static_meshes(import_tangents=False):
     # Legacy FBX mode preserves separate object names, vertex transforms and material slots.
     ue.SystemLibrary.execute_console_command(ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world(),
                                              "Interchange.FeatureFlags.Import.FBX 0")
@@ -176,7 +176,8 @@ def static_meshes():
     data=f.get_editor_property('static_mesh_import_data')
     for k,v in dict(combine_meshes=False,generate_lightmap_u_vs=False,auto_generate_collision=False,
                     transform_vertex_to_absolute=True,convert_scene=True,convert_scene_unit=True,
-                    normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items():
+                    normal_import_method=(ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS
+                                          if import_tangents else ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)).items():
         data.set_editor_property(k,v)
     return [obj for obj in import_file(ART/'Campus.fbx','Meshes',f) if isinstance(obj,ue.StaticMesh)]
 

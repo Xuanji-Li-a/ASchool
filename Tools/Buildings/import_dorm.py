@@ -1,0 +1,182 @@
+"""UE commandlet. Only replaces tagged actors in the independent Y19 level."""
+import collections
+import hashlib
+import json
+import math
+import sys
+import unreal as ue
+
+sys.path.insert(0,ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())+'/Tools')
+import import_ue as imp
+from import_ue import ROOT, ACTORS, LEVELS, LIB, ensure
+
+out=ROOT/'Build/Y19'
+data=json.loads((out/'plan.json').read_bytes())
+revision=hashlib.sha256((ROOT/'Data/Buildings/Jiading/Y19.json').read_bytes()+
+                        (ROOT/'Data/Jiading/campus.json').read_bytes()).hexdigest()
+ensure(data['revision']==revision,'Input changed during generation. Rebuild Y19.')
+imp.DST='/Game/ASchool/Buildings/Y19'
+level=imp.DST+'/Y19'
+tag='ASchoolDormY19'
+LIB.make_directory(imp.DST)
+if LIB.does_asset_exist(level):
+    ensure(LEVELS.load_level(level),'Cannot load Y19')
+else:
+    ensure(LEVELS.new_level(level),'Cannot create Y19')
+
+for actor in ACTORS.get_all_level_actors():
+    if actor.actor_has_tag(tag):
+        ensure(ACTORS.destroy_actor(actor),'Could not replace '+actor.get_name())
+
+colors=dict(Wall='EEE9DE',Shell='EBE4D6',Tint='A9BFBC',Accent='247979',Stone='C0BEAE',
+            Floor='C2C8C7',Lawn='90A980',Rail='81949A',Tread='CFC7B6',Panel='FFF7E2',
+            Glass='80BCD1',Metal='36474B',Tile='B2CFCC',Porcelain='F3F1E6',
+            BathDoor='438684',Wood='BE8956',Trim='758481',Mirror='88ABBA')
+
+
+def pattern(name,mat,paint):
+    if name not in ('Tile','Wood','Floor'):
+        return None
+    # Analytic material detail. Filter out subpixel lines on distant floors.
+    node=mat.create_material_expression(paint,ue.MaterialExpressionCustom,-890,40)
+    param=ue.CustomInput()
+    param.set_editor_property('input_name','P')
+    node.set_editor_property('inputs',[param])
+    if name=='Wood':
+        source=ue.MaterialExpressionTextureCoordinate
+        code="""float a=P.x*150+sin(7*P.y+sin(P.x*30))*1.9;
+        float g=sin(a+sin(a*1.31))*.048+sin(a*3.42)*.025+sin(a*.21)*.06;
+        return (1+g*saturate(1-fwidth(P.x)*50)).xxx;"""
+    else:
+        source=ue.MaterialExpressionWorldPosition
+        size=30 if name=='Tile' else 60
+        code=f"""float3 d=P-float3({origin.x},{origin.y},{origin.z});
+        float3 q=float3(d.x*{c}+d.y*{s},d.y*{c}-d.x*{s},d.z)/{size}.0;
+        float3 fw=fwidth(q);
+        float3 dist=abs(frac(q+.5)-.5);
+        float3 seam=(1-smoothstep(.003,.006+fw*.7,dist))*step(.00001,fw)*saturate(1-fw*8);
+        float v=1-max(max(seam.x,seam.y),seam.z)*.31;
+        return v.xxx;"""
+    node.set_editor_property('code',code)
+    coords=mat.create_material_expression(paint,source,-1200,40)
+    ensure(mat.connect_material_expressions(coords,'',node,'P'),'Pattern input')
+    return node
+
+
+def material(name):
+    directory=imp.DST+'/Materials'
+    path=directory+'/M_'+name
+    paint=LIB.load_asset(path) if LIB.does_asset_exist(path) else imp.TOOLS.create_asset(
+        'M_'+name,directory,ue.Material,ue.MaterialFactoryNew())
+    paint.set_editor_property('used_with_instanced_static_meshes',True)
+    mat=ue.MaterialEditingLibrary
+    mat.delete_all_material_expressions(paint)
+    detail=pattern(name,mat,paint)
+    rgb=[(int(colors[name][i:i+2],16)/255)**2.2 for i in (0,2,4)]
+    # Low-cost ambient fill for the enclosed whitebox, shared by all six floors.
+    fill={'Floor':.115,'Lawn':.035,'Tread':.19,'Panel':2.3}.get(name,.155)
+    for y0,power,prop in [(-200,1.,ue.MaterialProperty.MP_BASE_COLOR),
+                          (80,fill,ue.MaterialProperty.MP_EMISSIVE_COLOR)]:
+        node=mat.create_material_expression(paint,ue.MaterialExpressionConstant3Vector,-340,y0)
+        node.set_editor_property('constant',ue.LinearColor(*(v*power for v in rgb),1))
+        if detail:
+            mix=mat.create_material_expression(paint,ue.MaterialExpressionMultiply,-150,y0)
+            ensure(mat.connect_material_expressions(node,'',mix,'A'),'Material color')
+            ensure(mat.connect_material_expressions(detail,'',mix,'B'),'Material grain')
+            node=mix
+        ensure(mat.connect_material_property(node,'',prop),'Missing material input')
+    def scalar(value,prop,y):
+        node=mat.create_material_expression(paint,ue.MaterialExpressionConstant,-340,y)
+        node.set_editor_property('r',value)
+        ensure(mat.connect_material_property(node,'',prop),'Missing scalar material input')
+    if name=='Glass':
+        paint.set_editor_property('blend_mode',ue.BlendMode.BLEND_TRANSLUCENT)
+        paint.set_editor_property('translucency_lighting_mode',ue.TranslucencyLightingMode.TLM_SURFACE)
+        scalar(.22,ue.MaterialProperty.MP_OPACITY,320)
+    scalar({'Metal':.32,'Glass':.12,'Tile':.45,'Porcelain':.29,'Mirror':.1,
+            'Wood':.54}.get(name,.82),ue.MaterialProperty.MP_ROUGHNESS,-40)
+    if name in ('Metal','Mirror'):
+        scalar(.62,ue.MaterialProperty.MP_METALLIC,260)
+    mat.recompile_material(paint)
+    ensure(LIB.save_loaded_asset(paint,False),'Cannot persist '+name)
+    return paint
+cube=LIB.load_asset('/Engine/BasicShapes/Cube')
+batch_class=ue.load_class(None,'/Script/ASchool.DormBatch')
+ensure(cube and batch_class,'Build ASchoolEditor before importing')
+ref=data['reference']
+x,y,z=ref['center']
+origin=ue.Vector(y*100,x*100,z*100)
+yaw=-ref['axis']
+rotation=ue.Rotator(roll=0,pitch=0,yaw=yaw)
+c,s=math.cos(math.radians(yaw)),math.sin(math.radians(yaw))
+
+def world(u,v,h):
+    return ((y+c*v-s*u)*100,(x+s*v+c*u)*100,(z+h)*100)
+
+def spawn(cls,name,pos=origin,rot=rotation):
+    actor=ACTORS.spawn_actor_from_class(cls,pos,rot)
+    ensure(actor,'Could not create '+name)
+    actor.set_actor_label('Y19_'+name)
+    actor.set_editor_property('tags',[ue.Name(tag)])
+    return actor
+
+def transform(bounds):
+    a,b,p,q,lo,hi=bounds
+    return ue.Transform(location=ue.Vector((p+q)*50,(a+b)*50,(lo+hi)*50),
+                        scale=ue.Vector(q-p,b-a,hi-lo))
+
+groups=collections.defaultdict(list)
+for mat,*bounds in data['boxes']:
+    groups['Static',mat].append((transform(bounds),0,0))
+for index,control in enumerate(data['controls'],1):
+    groups['Target',control['kind']].append((transform(control['target']),index,0))
+    for mat,*bounds in control['parts']:
+        groups['Slide',mat].append((transform(bounds),index,control['travel']*100))
+paints={key:material(key) for key in colors}
+shapes={'PorcelainRound':('Cylinder','Porcelain'),'ChromeRound':('Cylinder','Trim'),
+        'PorcelainBowl':('Sphere','Porcelain')}
+for (mode,name),rows in groups.items():
+    actor=spawn(batch_class,mode+'_'+name)
+    comp=actor.get_component_by_class(ue.InstancedStaticMeshComponent)
+    transforms,ids,travel=map(list,zip(*rows))
+    if mode!='Static':
+        actor.set_editor_property('controls',ids)
+    if mode=='Slide':
+        actor.set_editor_property('travel',travel)
+        comp.set_mobility(ue.ComponentMobility.MOVABLE)
+    if mode=='Target':
+        actor.set_editor_property('kind',name)
+        comp.set_visibility(False)
+    shape,paint=shapes.get(name,('Cube',name))
+    comp.set_static_mesh(cube if shape=='Cube' else LIB.load_asset('/Engine/BasicShapes/'+shape))
+    comp.set_material(0,paints['Metal' if mode=='Target' else paint])
+    comp.set_cast_shadow(mode!='Target' and name not in ('Lawn','Panel','Glass'))
+    if name=='Panel':
+        comp.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+    comp.add_instances(transforms, False, False, False)
+    ensure(comp.get_instance_count()==len(transforms),name+' incomplete instances')
+    actor.modify()
+
+for i,(u,v,h,size,label) in enumerate(data['signs']):
+    sign=spawn(ue.TextRenderActor,'Sign_'+str(i),ue.Vector(*world(u,v,h)),
+               ue.Rotator(roll=0,pitch=0,yaw=yaw+180))
+    text=sign.get_component_by_class(ue.TextRenderComponent)
+    text.set_text(label)
+    text.set_world_size(size*100)
+    text.set_horizontal_alignment(ue.HorizTextAligment.EHTA_CENTER)
+    text.set_vertical_alignment(ue.VerticalTextAligment.EVRTA_TEXT_CENTER)
+    text.set_cast_shadow(False)
+
+spawn(ue.load_class(None,'/Script/ASchool.SchoolDaylight'),'Daylight',ue.Vector(),ue.Rotator())
+start=world(*data['spawn'])
+spawn(ue.PlayerStart,'Start',ue.Vector(start[0],start[1],start[2]+96))
+settings=ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world().get_world_settings()
+settings.set_editor_property('default_game_mode',ue.load_class(None,'/Script/ASchool.DormMode'))
+ensure(LEVELS.save_current_level(),'Could not save Y19')
+(out/'route.txt').write_text(''.join('%.4f %.4f %.4f %.5f %s\n'%(*world(u,v,h),yaw+angle,label)
+                                     for u,v,h,angle,label in data['route']),encoding='ascii')
+report=dict(level=level,revision=revision,batches=len(groups),instances=sum(map(len,groups.values())),
+            controls=len(data['controls']),interactions=sum(r[4].startswith(('Open','Close')) for r in data['route']),
+            route=len(data['route']),rooms=sum(r['kind']=='room' for r in data['rooms']))
+(ROOT/'Saved/Y19.json').write_text(json.dumps(report),encoding='utf8')
+ue.log('Y19 generated '+str(report))

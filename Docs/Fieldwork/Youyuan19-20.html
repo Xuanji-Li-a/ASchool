@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>友园 19 / 20 号楼 · 现场测绘与影像记录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#19384a;background:#e9efed;font:15px/1.55 "Microsoft YaHei","PingFang SC",sans-serif}
+h1,h2,h3,p{margin:0}button,input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #bbccce;border-radius:6px;padding:8px;min-width:0}input,textarea,select{width:100%}button,select{cursor:pointer}button:hover{background:#effbf8}button.go{background:#146c64;color:white;border-color:#146c64}
+header{padding:14px 20px;background:#123448;color:#fff}
+header div,.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header div,.wrap{max-width:1000px;margin:auto}
+header b{letter-spacing:2px}header button{color:#184056;font-size:14px}header .go{background:#a4e6d0;color:#113e3c}
+.wrap{padding:16px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}nav .current{background:#19384a;border-color:#19384a;color:white}
+label{display:block;font-size:13px;color:#405c68}label input,label select{display:block;color:#19384a;margin-top:3px;font-size:16px}
+#state{font-size:13px;color:#24675c;margin:6px 0}.muted{color:#526d75;font-size:13px}#settings{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#work{background:white;border-radius:12px;padding:24px;margin:12px 0}.kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#146c64;display:flex;justify-content:space-between;border-bottom:2px solid #19384a;padding-bottom:8px;margin-bottom:15px}
+h1{font-size:26px;line-height:1.35}h2{font-size:18px;margin:14px 0 6px}
+.lead{padding:9px 0;color:#3a5864}
+.notice{border-left:4px solid #c15a2a;background:#fdf2e7;color:#783a19;padding:10px 14px;margin:10px 0}
+.tip{border-left:4px solid #146c64;background:#ebf6f1;padding:10px 14px;margin:10px 0}
+.map{width:100%;max-width:760px;margin:10px auto}.map svg{display:block;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid #c7d6d4;border-radius:8px;padding:14px;break-inside:avoid}
+.id,code{font-family:Consolas,monospace;font-weight:bold;color:#117368}
+.card p{font-size:13px;min-height:41px;margin:5px 0 8px}.card input,.card select{padding:7px}
+.values{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;margin:5px 0}
+.card small{display:block;color:#8f431d}.card.done{background:#f3faf6}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tick{display:flex;align-items:start;gap:10px;font-size:15px;font-weight:700}.tick input{width:20px;height:20px;flex:none}
+#pages{display:none}.bottom{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+#list .row{background:white;padding:8px;border-bottom:1px solid #d6e0dc}
+@media(max-width:700px){.wrap{padding:10px}header{padding:12px}header strong{width:100%}#work{padding:13px}.grid{grid-template-columns:1fr}h1{font-size:22px}#settings{grid-template-columns:1fr 1fr}#settings label:last-child{grid-column:1/-1}.card p{min-height:0}nav{gap:5px}nav button{font-size:14px;padding:6px}.kicker{letter-spacing:1px;font-size:11px}}
+@page{size:A4;margin:0}
+@media print{
+ body{background:white;font-size:9.5pt;line-height:1.48;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body>header,.wrap{display:none}#pages{display:block}
+ .sheet{position:relative;height:296.7mm;width:210mm;padding:13mm 14mm 14mm;break-after:page}
+ .sheet:last-child{break-after:auto}.kicker{font-size:9pt;padding-bottom:2.2mm;margin-bottom:4mm}h1{font-size:19pt}
+ .lead{padding:2mm 0}.map{width:162mm;margin:2mm auto}
+ .tip,.notice{margin:2mm 0;padding:2.3mm 3mm}
+ h2{font-size:12pt;margin:3.5mm 0 2mm}.foot{position:absolute;left:14mm;right:14mm;bottom:8mm;display:flex;justify-content:space-between;border-top:1px solid #abc1bf;padding-top:2mm;color:#4b686e;font-size:8pt}
+ table{border-collapse:collapse;width:100%;table-layout:fixed;word-break:break-word;font-size:9pt}
+ th{background:#1d4050;color:white;text-align:left;padding:1.7mm 1.5mm;font-weight:500;font-size:8.4pt}
+ td{border:1px solid #b9cbcd;padding:1.4mm 1.6mm;height:11.4mm;vertical-align:middle}
+ td small{font-size:8.2pt;color:#405e68;display:block;line-height:1.4}td b{font-size:9pt}
+ .photo td{height:13mm}.meta{border-bottom:1px solid #9fb6b9;margin:2mm 0 3mm;padding:1mm 0 2mm;font-size:9pt}
+ .sketch{border:1px solid #b5c6c8;background-image:radial-gradient(#b7d1cc .65px, transparent .7px);background-size:5mm 5mm;margin-top:2mm;padding:1.5mm 2mm;color:#40626d;font-size:8.5pt}
+}
+</style>
+<header><div><strong><b>ASCHOOL</b>　友园测绘</strong><span style="flex:1"></span><button id="restore">导入记录</button><input type="file" hidden id="file" accept=".json,application/json"><button id="export" class="go">导出 JSON</button></div></header>
+<main class="wrap">
+<div id="settings"><label>采集日期<input id="date" type="date"></label>
+<label>记录对象<select id="house"><option value="Y19">友园 19 号楼</option><option value="Y20">友园 20 号楼</option></select></label>
+<label>仪器、测距起算端与单位<input id="gear" placeholder="例：激光仪后端，卷尺，米"></label></div>
+<div id="state" role="status"></div>
+<nav id="nav"></nav>
+<div id="tools"></div><section id="work"></section><div id="list"></div>
+<p class="muted">各组原图另存，不上传照片。导出的 JSON 是测绘记录，请勿覆盖校园工程或直接导入布局编辑器。换设备、关闭页面和结束每栋楼前请导出备份。</p>
+</main><div id="pages"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const svg="<svg viewBox=\"0 0 753 516\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"友园两楼标定图，图上方为编辑器正Y方向，19号楼在下，20号楼在上\"><rect width=\"753\" height=\"516\" fill=\"#edf2e9\"/><polygon points=\"75.2,0.0 154.8,322.5 176.3,468.7 185.6,516.0 139.3,516.0 111.8,352.6 47.3,107.5 19.0,0.0 75.2,0.0\" fill=\"#a6d9e2\"/><polyline fill=\"none\" points=\"752.5,21.3 655.1,0.0\" stroke=\"#fff\" stroke-width=\"7.7\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"29.8,516.0 47.3,460.1 60.2,364.4\" stroke=\"#c2ccd0\" stroke-width=\"17.2\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"532.1,461.2 131.2,383.8 60.2,364.4\" stroke=\"#c2ccd0\" stroke-width=\"18.1\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"60.2,365.5 0.0,351.6\" stroke=\"#c2ccd0\" stroke-width=\"18.1\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"60.2,365.5 68.8,296.7 58.0,233.3 0.0,44.5\" stroke=\"#c2ccd0\" stroke-width=\"17.2\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"752.5,2.9 739.4,0.0\" stroke=\"#c2ccd0\" stroke-width=\"26.7\" stroke-linejoin=\"round\"/><polyline fill=\"none\" points=\"98.9,374.1 176.3,391.3\" stroke=\"#e4bb81\" stroke-width=\"21.5\" stroke-linejoin=\"round\"/><polygon fill=\"#18746e\" stroke=\"#19384a\" stroke-width=\"1.5\" points=\"504.0,430.4 234.8,372.4 234.3,364.2 253.3,279.5 255.8,277.3 524.2,336.7 516.9,380.6 504.0,430.4\"/><text transform=\"translate(378.9 353.0) rotate(12.3)\" font-size=\"21\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">友园 19 号楼</text><text transform=\"translate(374.9 376.0) rotate(12.3)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#e3f4f0\">Y19   /   65.0 × 22.6 m</text><circle cx=\"253.7\" cy=\"276.9\" r=\"4\" fill=\"white\" stroke=\"#18746e\" stroke-width=\"2\"/><circle cx=\"240.7\" cy=\"261.9\" r=\"12\" fill=\"white\" stroke=\"#18746e\"/><text transform=\"translate(240.7 266.9) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#18746e\">A</text><circle cx=\"526.4\" cy=\"337.2\" r=\"4\" fill=\"white\" stroke=\"#18746e\" stroke-width=\"2\"/><circle cx=\"545.4\" cy=\"328.2\" r=\"12\" fill=\"white\" stroke=\"#18746e\"/><text transform=\"translate(545.4 333.2) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#18746e\">B</text><circle cx=\"505.4\" cy=\"432.2\" r=\"4\" fill=\"white\" stroke=\"#18746e\" stroke-width=\"2\"/><circle cx=\"518.4\" cy=\"447.2\" r=\"12\" fill=\"white\" stroke=\"#18746e\"/><text transform=\"translate(518.4 452.2) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#18746e\">C</text><circle cx=\"232.6\" cy=\"371.9\" r=\"4\" fill=\"white\" stroke=\"#18746e\" stroke-width=\"2\"/><circle cx=\"213.6\" cy=\"379.9\" r=\"12\" fill=\"white\" stroke=\"#18746e\"/><text transform=\"translate(213.6 384.9) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#18746e\">D</text><polygon fill=\"#315775\" stroke=\"#19384a\" stroke-width=\"1.5\" points=\"550.4,244.7 544.8,250.7 216.7,179.3 215.4,170.7 232.6,92.0 235.6,89.9 565.4,161.7 567.6,166.0 550.4,244.7\"/><text transform=\"translate(391.0 169.4) rotate(12.3)\" font-size=\"21\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">友园 20 号楼</text><text transform=\"translate(387.0 192.4) rotate(12.3)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#e3f4f0\">Y20   /   79.8 × 21.3 m</text><circle cx=\"233.1\" cy=\"89.3\" r=\"4\" fill=\"white\" stroke=\"#315775\" stroke-width=\"2\"/><circle cx=\"220.1\" cy=\"74.3\" r=\"12\" fill=\"white\" stroke=\"#315775\"/><text transform=\"translate(220.1 79.3) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#315775\">A</text><circle cx=\"568.4\" cy=\"162.3\" r=\"4\" fill=\"white\" stroke=\"#315775\" stroke-width=\"2\"/><circle cx=\"587.4\" cy=\"153.3\" r=\"12\" fill=\"white\" stroke=\"#315775\"/><text transform=\"translate(587.4 158.3) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#315775\">B</text><circle cx=\"548.9\" cy=\"251.6\" r=\"4\" fill=\"white\" stroke=\"#315775\" stroke-width=\"2\"/><circle cx=\"561.9\" cy=\"266.6\" r=\"12\" fill=\"white\" stroke=\"#315775\"/><text transform=\"translate(561.9 271.6) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#315775\">C</text><circle cx=\"213.7\" cy=\"178.7\" r=\"4\" fill=\"white\" stroke=\"#315775\" stroke-width=\"2\"/><circle cx=\"194.7\" cy=\"186.7\" r=\"12\" fill=\"white\" stroke=\"#315775\"/><text transform=\"translate(194.7 191.7) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#315775\">D</text><path d=\"M278.9,282.4 L297.8,196.9\" stroke=\"#be4b24\" stroke-width=\"2.7\" stroke-dasharray=\"6 3\"/><circle cx=\"278.9\" cy=\"282.4\" r=\"4\" fill=\"#be4b24\"/><circle cx=\"297.8\" cy=\"196.9\" r=\"4\" fill=\"#be4b24\"/><rect x=\"271.3\" y=\"228.7\" width=\"34\" height=\"22\" rx=\"4\" fill=\"#ae411c\"/><text transform=\"translate(288.3 244.7) rotate(0)\" font-size=\"13\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">G1</text><path d=\"M388.0,306.6 L407.0,220.7\" stroke=\"#be4b24\" stroke-width=\"2.7\" stroke-dasharray=\"6 3\"/><circle cx=\"388.0\" cy=\"306.6\" r=\"4\" fill=\"#be4b24\"/><circle cx=\"407.0\" cy=\"220.7\" r=\"4\" fill=\"#be4b24\"/><rect x=\"380.5\" y=\"252.6\" width=\"34\" height=\"22\" rx=\"4\" fill=\"#ae411c\"/><text transform=\"translate(397.5 268.6) rotate(0)\" font-size=\"13\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">G2</text><path d=\"M497.2,330.7 L516.3,244.5\" stroke=\"#be4b24\" stroke-width=\"2.7\" stroke-dasharray=\"6 3\"/><circle cx=\"497.2\" cy=\"330.7\" r=\"4\" fill=\"#be4b24\"/><circle cx=\"516.3\" cy=\"244.5\" r=\"4\" fill=\"#be4b24\"/><rect x=\"489.7\" y=\"276.6\" width=\"34\" height=\"22\" rx=\"4\" fill=\"#ae411c\"/><text transform=\"translate(506.7 292.6) rotate(0)\" font-size=\"13\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">G3</text><g fill=\"#19384a\"><path d=\"M40 65V24L32 39M40 24L48 39\" fill=\"none\" stroke=\"#19384a\" stroke-width=\"3\"/><rect x=\"590\" y=\"456\" width=\"148\" height=\"49\" rx=\"6\" fill=\"white\"/><path d=\"M620 480v9h86v-9\" fill=\"none\" stroke=\"#19384a\" stroke-width=\"3\"/></g><text transform=\"translate(40.0 84.0) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#203d44\">+Y</text><text transform=\"translate(663.0 476.0) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#203d44\">20 m</text><text transform=\"translate(132.0 354.0) rotate(0)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#203d44\">小桥</text><text transform=\"translate(335.0 472.0) rotate(11.4)\" font-size=\"13\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#536369\">19 号楼外侧车行道</text><text transform=\"translate(136.0 214.0) rotate(-77)\" font-size=\"14\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"#245e71\">河道</text></svg>";
+const model={
+ Y19:{source:'友园19号楼',anchor:[495.319,301.541,-.225],bounds:[64.97,22.64],height:20.19,method:'walls'},
+ Y20:{source:'友园20号楼',anchor:[498.068,344.349,-.225],bounds:[79.79,21.26],height:23.44,method:'walls'}
+};
+const stages=['楼间定位','外墙与入口','走廊与楼层','楼梯与层高','样板寝室','拍摄清单'];
+const ref='所有图示尺寸来自当前白模，单位 m。实测栏独立填写，未知留空。';
+const note='实测长度统一用米，计数填整数。每个读数记清两端，复测前重新放置仪器。';
+const tasks=[
+[
+['G1','左段净距','沿 19AB 从 A 走约 6 m，垂直量至 20DC。'],
+['G2','中段净距','沿 19AB 从 A 走约 32 m，量同一类墙面。'],
+['G3','右段净距','沿 19AB 从 A 走约 58 m，记录实际起算位置。']
+],
+[
+['E01','地上使用层数','两长侧各数一次。另记架空、夹层、屋顶机房。','层'],
+['E02','AB 主墙长','由 A 至 B。分段记接点；倒角按延长线交点算。'],
+['E03','DC 主墙长','由 D 至 C。对照 AB，凸出阳台另量。'],
+['E04','AD 进深','沿靠河短侧，主墙面到主墙面。'],
+['E05','BC 进深','另一短侧，注意折角、退台和端部变化。'],
+['E06','首个重复单元偏距','记边名、起角到第一窗中线或墙垛边的距离。'],
+['E07','连续开间总长','量 3–5 个完整间距，备注间距数及首末同名边。'],
+['E08','标准窗洞宽','外侧可达窗，两洞口边之间；注明洞口或窗框。'],
+['E09','阳台或外廊挑深','从主墙面到外缘；不可达时留空。'],
+['E10','入口沿墙定位','备注所在边、起算角；量至门洞近边。'],
+['E11','入口门洞宽','洞口两侧之间。门洞高、退进深度分别补行。'],
+['E12','室内外高差','门外平台到首层完成面；台阶记级数和总高。']
+],
+[
+['C01','走廊总净长','从一端内墙到另一端，分段相加，注明楼层和方向。'],
+['C02','走廊净宽','量两侧完成墙面；两端和中部有差异就分行。'],
+['C03','走廊净高','完成地面到顶面，标注吊顶、梁底或楼板底。'],
+['C04','第一门洞偏距','以端墙内面为零，量至近侧门洞边。两侧分别记。'],
+['C05','连续门洞节距总长','量几个门洞的同侧边，备注完整间距数。'],
+['C06','同侧门洞数','从起点面向走廊，左、右侧分行。只记数量。','个'],
+['C07','楼梯间起点','同一零点到楼梯间近侧墙边，另记宽度。'],
+['C08','公共空间起点','到转角或公共前室近边，另记其沿走廊的长度。'],
+['C09','端部余量','末门洞远边到端墙，补量尽端凹槽。'],
+['C10','门洞净宽','左右洞口内缘间；开向画在草图上。'],
+['C11','门洞净高','完成地面到洞口顶；拍带周边墙面的正视图。']
+],
+[
+['S01','层间总高','下层完成面到上层完成面。能直接量时才填。'],
+['S02','第一跑踢面数','从下平台上行，数竖向高差，含到平台的最后一级。','个'],
+['S03','第一跑连续踢面总高','量连续几级竖直总高，记录实际踢面数。'],
+['S04','第二跑踢面数','含到上一层末级。其他梯跑另记，勿重复算平台。','个'],
+['S05','第二跑连续踢面总高','量连续几级竖直总高，另记样本踢面数。'],
+['S06','连续踏步总进深','沿水平量同名踏鼻间距，备注实际间距数。'],
+['S07','梯跑净宽','墙面到扶手内侧或两扶手内侧，记清起止面。'],
+['S08','休息平台净深','沿上行方向，从末级前缘到对面墙。'],
+['S09','楼梯间净宽','两外侧内墙之间，注明中间梯井宽度。'],
+['S10','楼梯间净长','两端内墙之间。另记平台、梯段和梯井排布。'],
+['S11','扶手高度','从踏鼻垂直量至扶手顶，平台段另计。']
+],
+[
+['R01','净开间 W','面向外窗，左右内墙间。入口侧和窗侧分别量。'],
+['R02','净进深 D','入口端内墙至窗端内墙，不含阳台和窗台。'],
+['R03','净高 H','室内完成地面至顶面；有梁另记梁底高度。'],
+['R04','对角线','相对内角、同一标高。矩形房可与勾股值比对。'],
+['R05','门洞偏距','从入口端左内角到门洞左边，记开向和门垛。'],
+['R06','墙厚线索','门洞侧面可见的完成面厚度，注明是否含门套。'],
+['R07','窗左侧墙垛','窗端左内角至窗洞左边，右侧墙垛另记。'],
+['R08','窗洞净宽','两洞口内缘间，注明分格、窗框宽。'],
+['R09','窗台高','完成地面至窗台上表面。'],
+['R10','窗洞净高','窗台至洞口顶。窗上墙体余高另记。'],
+['R11','阳台净深','如有，从门槛外缘到栏板内侧。宽度另记。'],
+['R12','固定家具长边','按类型补录宽、高、靠墙偏距；不记个人物品。']
+],
+[
+['P01','环境与楼号','公共区域拍楼号与整栋关系、两楼同框、小桥或道路参照。'],
+['P02','AB / DC 长立面','每面一张全貌，再分 3–6 段平行拍，相邻画面重叠约三分之一。'],
+['P03','AD / BC 短立面','两端各一张正视，包含墙脚、檐口和侧面开窗。'],
+['P04','四角衔接','每角一张斜视，让相邻两面同时入镜；另拍倒角、退台。'],
+['P05','入口和重复单元','入口正、侧各一张；标准开间全高和底层局部各一张。'],
+['P06','楼间测线','G1–G3 各拍起点与落点关系，写清靠墙、柱或阳台。'],
+['P07','首层与标准层','获准后拍门厅面向走廊、走廊两端和转折，记录楼层差异。'],
+['P08','楼梯和平台','每类梯间拍上行、回看、转折平台、踏步与卷尺读数。'],
+['P09','许可样板间','得到同意并清场后，从门看窗、窗看门、两侧墙和顶地面。'],
+['P10','门窗与固定家具','正视和侧面各一张；只拍获准的空置样板或公共样件。'],
+['P11','材料与收尾','墙地砖、栏杆等正对近照带尺；最后拍手绘草图，核对编号。']
+]];
+
+const lead=[
+ '先认楼号和河道，再核三条楼间测线。外轮廓由外墙推断，现场确认后再用于校正模型。',
+ '先画平面草图，再沿 A → B → C → D 绕行一圈。入口、转角、突出物都用「所在边 + 到起角距离」定位。',
+ '先记录首层，再选一个获准进入的典型楼层。每层画独立条带图，其他层只核对重复与差异。',
+ '每种梯间选一组完整楼层。分开记录首层至二层、标准层之间及顶层变化，净高不能代替层高。',
+ '优先选获准进入的空置样板间。站在入口面向外窗，入口端左内角设为 O，向右为 u，向窗为 v。',
+ '每栋用一页。原图可保留手机文件名，按组记录首末文件名和拍摄方向。每组开拍前拍一张编号卡。'];
+const extras=[
+ '已知条件仅来自 ASchool 的嘉定标定。楼号、入口位置、使用层数、屋顶轮廓和室内布局均需现场确认。图上 A、B、C、D 为主墙方向的近似交角，倒角处用墙面延长线交点作基准。',
+ '补测墙体凹凸的起点、长度和深度。尽量在同一标高、同一种墙面取点。长边无法直接测时，用多个有共同端点的短段相加，并拍下接点。重复开间用总长除以间距数。',
+ '用走廊起点作 0，逐个记累计里程。两侧分别画，注明单廊或双廊、门的开向、封闭端、楼梯转折、公共空间及墙体厚度线索。重复段只量首末和一个典型单元。按分段合计与总长核对。',
+ '各跑高度分别用「样本总高 ÷ 样本踢面数 × 该跑全部踢面数」，再相加得到估算层高。与 S01 独立对比。不同跑的级高可能不同。补记屋顶女儿墙、基座与屋顶设备是否计入总高。',
+ '对照 W² + D² 与对角线平方，偏差较大先检查端点和房型。左右墙垛加窗宽应与窗端净宽相符。卫生间、阳台和内凹区如获准可用小矩形另画尺寸；不同房型分别建组。',
+ '优先用手机 1× 主摄，拍正面时保持机身竖直、不要仰拍强行收全。近景放卷尺并与目标共面。楼间空间不足可分段补斜视。原图不套滤镜、不压缩，拍摄组与测量号互引。'];
+const priv='仅在获准区域拍摄。寝室需管理方和相关住户同意，优先空置样板间；避开人脸、姓名、门禁信息和私人物品。无法进入时标为未测，禁止隔窗拍室内。';
+function intro(i,h){
+ let body='';
+ if(i===0)body=`<div class="map">${svg}</div><div class="muted">上方 +Y，右侧 +X。浅色线为模型路网，橙色为测线。A、B、C、D 表示近似主墙角。${ref}</div><div class="tip">19 号楼 AB 面与 20 号楼 DC 面相对。量距从 19A 沿 AB 记里程，两端锁定主墙，不把阳台或外廊混作墙面。没有可靠目标就另选可达断面并记实际里程。</div>`;
+ if(i===1){
+  const b=model[h];
+  body=`<div class="tip"><b>${b.source}　白模参考</b>　最小外接矩形 ${b.bounds[0].toFixed(2)} × ${b.bounds[1].toFixed(2)} m　模型高 ${b.height.toFixed(2)} m<br>编辑器锚点 X ${b.anchor[0]} / Y ${b.anchor[1]}　·　${h==='Y19'?'AB 朝楼间，DC 临车行道。先核对靠河一端和另一端的轮廓差异。':'DC 朝楼间，AB 靠外侧步径。重点查加长段、两端退台和顶层变化。'}</div>`
+ }
+ if(i===2)body='<div class="tip">先拍一张写有楼号、层号、走廊方向的编号卡，例如 Y19-F02-C。首层、标准层和有差异的楼层分别记。避免记录住户身份及实际房号。</div>';
+ if(i===3)body='<div class="tip"><b>高度核验</b>　白模高度差为 3.25 m。分别数实际楼层、比较同类层高，再核对架空层、室外地坪、基座和屋顶构造。不得直接按高度差推定多一层。</div>';
+ if(i===4)body='<div class="notice">'+priv+'</div>';
+ if(i===5)body='<div class="tip"><b>编号示例</b>　Y19-F02-R01-R08　对应 19 号楼、二层、匿名样板 01 的窗宽。照片备注可写「IMG_2310–2313，室内向窗，含卷尺」。示例不代表现场数据。</div>';
+ return `<p class="lead">${lead[i]}</p>${body}`
+}
+function head(i,h,n){
+ const t=['两楼定位与测线',model[h].source+' · 外墙与入口','楼层布局与走廊','垂直交通与层高','匿名样板间','拍摄顺序与照片索引'][i];
+ return `<div class="kicker"><span>ASCHOOL　/　嘉定校区　·　友园 19 &amp; 20</span><span>FIELD　${n}</span></div><h1>${t}</h1>`
+}
+const paperPages=[[0,'Y19'],[1,'Y19'],[1,'Y20'],[2,'Y19'],[3,'Y19'],[4,'Y19'],[5,'Y19']];
+function paper(i,h,p){
+ const photos=i===5,site=i===0;
+ const fields=site?'日期 ____________　天气 / 光线 ____________　测距起算端 ____________　记录批次 ____________':
+  i===1?'日期 ____________　仪器 / 起算端 __________________　现场楼号核对 □　外墙草图号 ____________':
+  '楼号 __________　楼层 / 区段 __________　样本代号 __________　日期 __________　草图号 ________';
+ const table=`<table class="${photos?'photo':''}"><colgroup>${(photos?[10,52,38]:[9,45,12,12,22]).map(v=>'<col style="width:'+v+'%">').join('')}</colgroup><thead><tr><th>编号</th><th>${photos?'拍摄内容与方向':'测什么 / 两端怎么选'}</th>${photos?'<th>原图文件范围 / 方向 / 缺项</th>':'<th>读数 1</th><th>读数 2</th><th>位置 / 照片号</th>'}</tr></thead><tbody>${tasks[i].map(([id,t,b,u])=>`<tr><td class="id">${id}</td><td><b>${t}${u?'（'+u+'）':''}</b><small>${b}</small></td>${photos?'<td>□</td>':'<td></td><td></td><td></td>'}</tr>`).join('')}</tbody></table>`;
+ const tail=site?'<div class="notice">建议先完成两楼外部，再测获准的室内区域。把实测、推算、未测分开记录。不要站到车道或临水边缘取景，勿将激光对准人或车辆。</div>':
+ `<div class="tip">${extras[i]}</div>`+(photos?'<div class="notice">'+priv+'</div>':`<div class="sketch" style="height:${i===2||i===3?40:24}mm">草图 / 补测　·　${['','补画入口、外凸和退台','画走廊两侧累计里程、门洞、楼梯和端墙','画上行箭头，注明每一跑的踢面数和平台','画原点 O、门窗偏距、阳台和固定家具'][i]}</div>`);
+ return `<article class="sheet">${head(i,h,String(p+1).padStart(2,'0'))}${intro(i,h)}<div class="meta">${fields}</div>${table}${tail}<div class="foot"><span>${i>=2?'可复印使用，每栋 / 每层 / 每种样本单独填写':'长度用米　·　现场读数与模型参考分开保存'}　｜　推算值请标「估」</span><b>0${p+1}　/　07</b></div></article>`
+}
+$('pages').innerHTML=paperPages.map(([i,h],p)=>paper(i,h,p)).join('');
+
+let stage=0,instance=0;
+const stamp='ASchool.YY.v1',key='ASchool.field.YY1920.v1';
+const date=new Date(),today=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
+let store={schema:stamp,units:'m',reference:model,gear:'',groups:[]};
+function read(text){
+ const o=JSON.parse(text);
+ if(o?.schema!==stamp||!Array.isArray(o.groups)||typeof o.gear!=='string'||o.groups.length>2000)throw Error('格式不匹配');
+ for(const g of o.groups){
+  if(!Number.isInteger(g.stage)||g.stage<0||g.stage>5||!(g.stage===0?g.house==='PAIR':['Y19','Y20'].includes(g.house))||
+   !['date','label','notes','gear'].every(k=>typeof g[k]==='string')||!Array.isArray(g.rows)||g.rows.length<tasks[g.stage].length||
+   !g.rows.every((r,n)=>typeof r.id==='string'&&r.id===(tasks[g.stage][n]?.[0]||'X'+(n+1))&&typeof r.title==='string'&&typeof r.unit==='string'&&
+    ['a','b','image','note','status'].every(k=>typeof r[k]==='string')&&typeof r.done==='boolean'))throw Error('记录组不完整');
+ }
+ return o;
+}
+let local=true,hasInvalid=false;
+try{const t=localStorage.getItem(key);if(t)store=read(t)}catch(e){local=false;hasInvalid=true}
+$('date').value=today;$('gear').value=store.gear;
+function info(){
+ $('state').textContent=(local?'已在本机暂存 · ':'无法自动暂存，请及时导出 · ')+store.groups.filter(hasData).length+' 组有记录。换设备前务必导出，原图单独留存。';
+}
+function save(){
+ if(!hasInvalid)try{localStorage.setItem(key,JSON.stringify(store));local=true}catch{local=false}
+ info()
+}
+const blank=(id,title,unit)=>({id,title,unit,a:'',b:'',image:'',note:'',status:'未测',done:false});
+const scope=()=>stage===0?'PAIR':$('house').value;
+const groups=()=>store.groups.filter(g=>g.stage===stage&&g.house===scope());
+const active=()=>groups()[instance];
+const hasData=g=>Boolean(g.notes||g.rows.some(r=>r.a||r.b||r.note||r.image||r.done||r.status!=='未测'));
+function addGroup(){
+ const rows=tasks[stage].map(([id,t,b,u])=>blank(id,t,stage===5?'组':(u||'m')));
+ const n=groups().length+1;
+ store.groups.push({date:$('date').value||today,gear:$('gear').value,stage,house:scope(),label:['楼间','外墙','楼层','梯间','样板','影像'][stage]+String(n).padStart(2,'0'),notes:'',rows});
+ instance=n-1;save()
+}
+function dom(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
+function input(w,name,obj,k,ph,type='text',onChange){
+ const l=dom('label',name),e=dom(type==='textarea'?'textarea':'input');e.placeholder=ph;
+ if(type==='number'){e.type='number';e.step='any';e.inputMode='decimal';e.min=0}
+ e.value=obj[k];e.oninput=()=>{obj[k]=e.value;if(onChange)onChange(e);save()};l.append(e);w.append(l);return e
+}
+function choose(w,name,values,v,cb){
+ const l=dom('label',name),e=dom('select');for(const t of values)e.add(new Option(t,t));e.value=v;e.onchange=()=>cb(e.value,e.selectedIndex);l.append(e);w.append(l);return e
+}
+function card(g,r,n){
+ const item=dom('div',null,'card'),photo=g.stage===5,def=tasks[g.stage][n],tag=g.house+' / '+r.id;
+ const id=dom('div',tag,'id');item.append(id);
+ if(!def)input(item,'补充项目',r,'title','例如：BC 侧第二个入口');
+ const title=dom('strong',def?r.title:'');
+ const badge=dom('label',null,'tick'),check=dom('input');check.type='checkbox';check.checked=r.done;
+ if(photo){
+  check.onchange=()=>{r.done=check.checked;update();save()};badge.append(check,title);item.append(badge)
+ }else item.append(title);
+ if(def)item.append(dom('p',def[2]));
+ const warn=dom('small');
+ function update(){
+  item.classList.toggle('done',photo?r.done:r.status!=='未测'&&(r.status==='未获准'||r.status==='不适用'||r.a!==''));
+  warn.textContent='';
+  if(!photo&&r.a!==''&&r.b!==''){
+   const delta=Math.abs(+r.a- +r.b);
+   warn.textContent='两次相差 '+Number(delta.toFixed(4))+' '+r.unit+(delta>(r.unit==='m'?Math.max(.01,.001*(+r.a)):0)?' · 建议复测，先查起算端':'');
+  }
+  if(photo&&r.done&&!r.image)warn.textContent='请补记原图文件范围';
+ }
+ if(!photo){
+  const v=dom('div',null,'values');item.append(v);
+  const first=input(v,'读数 1 · '+r.unit,r,'a','实测值','number',()=>{if(r.a!==''&&r.status==='未测')status.value=r.status='实测';if(!r.a&&r.status==='实测')status.value=r.status='未测';update()});
+  input(v,'读数 2 · '+r.unit,r,'b','复测值','number',update);
+  const status=choose(v,'来源',['未测','实测','推算','未获准','不适用'],r.status,t=>{r.status=t;update();save()});
+  if(!def)choose(item,'单位',['m','个','层','级'],r.unit,v=>{r.unit=v;save();render()});
+ }
+ input(item,'原图文件名 / 范围',r,'image','如 IMG_2310–2313','text',update);
+ input(item,photo?'方向 / 对应测量号 / 缺拍原因':'楼层、起止点、间距数或推算依据',r,'note',photo?'如朝窗，R08，含标尺':'如 AB 从 A 起，4 个间距');
+ item.append(warn);update();return item
+}
+function render(){
+ $('nav').replaceChildren();stages.forEach((t,i)=>{const b=dom('button',t,stage===i?'current':'');b.onclick=()=>{stage=i;instance=0;render()};$('nav').append(b)});
+ if(!groups().length)addGroup();
+ const g=active(),tools=$('tools');tools.replaceChildren();tools.className='pair';
+ const select=choose(tools,'记录组 · '+scope(),groups().map((a,i)=>(i+1)+' / '+a.label+' · '+a.date),'',(_,i)=>{instance=i;render()});select.selectedIndex=instance;
+ const plus=dom('button','＋ 新增同类记录组');plus.onclick=()=>{addGroup();render()};tools.append(plus);
+ const body=$('work');body.innerHTML=head(stage,$('house').value,g.house)+intro(stage,$('house').value);
+ $('date').value=g.date;$('gear').value=g.gear;
+ const meta=dom('div');const tag=input(meta,'本组名称 · 用楼层和样本代号，勿用实际房号',g,'label','例 F02-R01');
+ tag.onchange=()=>{select.options[instance].text=(instance+1)+' / '+g.label+' · '+g.date};
+ body.append(meta);
+ body.append(dom('div',stage===0?extras[0]:stage===5?priv:note,'notice'));
+ if(stage!==0)body.append(dom('div',extras[stage],'tip'));
+ if(stage===0)body.append(dom('p','建议顺序：两楼同框 → 绕 19 和 20 号楼 → 楼间三测线 → 获准的首层与典型层 → 楼梯 → 匿名样板间 → 清点照片。两栋室内分别建组。','lead'));
+ const grid=dom('div',null,'grid');body.append(grid);
+ g.rows.forEach((r,n)=>grid.append(card(g,r,n)));
+ const more=dom('button','＋ 补充一行');more.onclick=()=>{g.rows.push(blank('X'+(g.rows.length+1),'',stage===5?'组':'m'));grid.append(card(g,g.rows.at(-1),g.rows.length-1));save()};
+ body.append(more);
+ input(body,'整组备注 / 草图文件名 / 缺项',g,'notes','记录变化和无法测量的原因，留出下次补测清单','textarea');
+ const nav=dom('div',null,'bottom');
+ const next=dom('button',stage===5?'回到定位图':'下一项 → '+stages[stage+1],'go');
+ next.onclick=()=>{stage=(stage+1)%6;instance=0;render();window.scrollTo(0,0)};
+ const copy=dom('button','导出所有记录');copy.onclick=download;nav.append(copy,next);body.append(nav);
+ info()
+}
+$('house').onchange=()=>{instance=0;render()};
+$('gear').oninput=()=>{store.gear=active().gear=$('gear').value;save()};
+$('date').onchange=()=>{active().date=$('date').value||today;save();render()};
+function download(){
+ const payload={...store,exported:new Date().toISOString(),groups:store.groups.map(g=>({...g,section:stages[g.stage]}))};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+ const a=dom('a');a.href=url;a.download='ASchool_Youyuan_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+$('export').onclick=download;$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  const loaded=read(await file.text());
+  if(store.groups.some(hasData)&&!confirm('导入将替换本页所有记录。已导出备份并确定继续？'))return;
+  store=loaded;hasInvalid=false;instance=0;stage=0;$('gear').value=store.gear;save();render()
+ }catch(err){alert('导入未完成，请选择本表导出的有效 JSON。'+err.message)}
+};
+render()
+</script></html>

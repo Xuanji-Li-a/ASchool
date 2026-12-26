@@ -65,7 +65,7 @@ class EditorTests(unittest.TestCase):
         path.write_text(campus.compile_scene(d,models,yard),encoding='utf-8')
         subprocess.run([campus.ROOT/'Build/check.exe',path],check=True)
         with self.assertRaises(ValueError):
-            campus.validate(dict(d,size=[1601,500]),models)
+            campus.validate(dict(d,size=[5001,500]),models)
         with self.assertRaises(ValueError):
             campus.validate(dict(d,buildings=d['buildings']+[d['buildings'][0]]),models)
 

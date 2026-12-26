@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "Y19",
+  "source": "友园19号楼",
+  "units": "m",
+  "provenance": "外接矩形与高度来自标定白模。六层、入口、楼梯、门窗、房型和其余尺寸均为估算，待实测。",
+  "envelope": {
+    "length": null,
+    "width": null,
+    "height": null
+  },
+  "structure": {
+    "floor_count": 6,
+    "floor_height": 3.15,
+    "slab": 0.15,
+    "outer_wall": 0.24,
+    "partition": 0.12
+  },
+  "layout": {
+    "corridor": 2.4,
+    "balcony": 1.5,
+    "bay_widths": [
+      null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null
+    ],
+    "stairs": [3, 16],
+    "entrance": {"bay": 9, "span": 2, "width": 3.2},
+    "standard": [
+      {"side": "front", "bay": 3, "span": 2, "type": "common"},
+      {"side": "front", "bay": 15, "span": 2, "type": "common"}
+    ],
+    "overrides": {
+      "1": [{"side": "back", "bay": 9, "span": 2, "type": "common"}]
+    }
+  },
+  "openings": {
+    "door_width": 0.96,
+    "door_height": 2.15,
+    "door_offset": 0.35,
+    "balcony_door": 0.94,
+    "window_width": 1.65,
+    "window_sill": 0.9,
+    "window_height": 1.45
+  },
+  "room_types": {
+    "ensuite": {"bathroom": {"width": 1.78, "depth": 2.25, "door": 0.80}, "window_width": null, "rail_height": 1.15},
+    "standard": {"bathroom": null, "window_width": null, "rail_height": 1.15},
+    "compact": {"bathroom": {"width": 1.68, "depth": 1.95, "door": 0.76}, "window_width": 1.35, "rail_height": 1.2}
+  },
+  "default_room": "ensuite",
+  "assignments": [
+    {"side": "front", "floors": "all", "bays": [1, 2, 17, 18], "template": "standard"},
+    {"side": "back", "floors": [1, 2], "bays": [2, 17], "template": "compact"}
+  ],
+  "stair": {
+    "risers_per_run": 9,
+    "tread": 0.30,
+    "landing": 1.85
+  }
+}

@@ -102,14 +102,15 @@ class Outline:
         return any(overlap(t,rectangle(*p,2*r,2*r)) for t in self.triangles)
 
 
-def outlines(data,footprints):
+def outlines(data,footprints,check_spawn=True):
     result=[]
     ids={p['id'].lower() for p in data['buildings']}
     for raw in data.get('outlines',[]):
         o=Outline(raw,data.get('size',(360,340)))
         check(o.id.lower() not in ids,'duplicate building id '+o.id)
         ids.add(o.id.lower())
-        check(not o.near(data['spawn'][:2],.45),o.id+': spawn too close')
+        if check_spawn:
+            check(not o.near(data['spawn'][:2],.45),o.id+': spawn too close')
         for key,poly in footprints:
             check(not any(overlap(t,poly) for t in o.triangles),f'buildings {o.id} and {key} overlap')
         footprints.extend((o.id,t) for t in o.triangles)

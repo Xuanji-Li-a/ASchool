@@ -5,6 +5,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -12,14 +13,16 @@ import threading
 import webbrowser
 
 if __package__:
-    from . import campus, streets
+    from . import campus, streets, massing, network
     from .rivers import rectangle, overlap
 else:
-    import campus, streets
+    import campus, streets, massing, network
     from rivers import rectangle, overlap
 
 STATIC = Path(__file__).with_name('editor')
 ROOT = campus.ROOT
+JIADING = ROOT/'Data/Jiading/campus.json'
+TILES = ROOT/'Saved/Jiading'
 LIMIT = 2_000_000
 
 
@@ -81,7 +84,7 @@ def encode(data):
         return json.dumps(o, ensure_ascii=False, allow_nan=False, separators=(',', ': '))
     rows = []
     for key, value in data.items():
-        if key in ('paths','lakes','rivers','buildings','outlines','spaces') and value:
+        if key in ('paths','lakes','rivers','buildings','outlines','spaces','marks','masses','surveyRoads','waterAreas') and value:
             body = '[\n    '+',\n    '.join(map(line,value))+'\n  ]'
         else:
             body = line(value)
@@ -90,10 +93,18 @@ def encode(data):
 
 
 class Editor:
-    def __init__(self, path=campus.LAYOUT, allow_build=True):
+    def __init__(self, path=campus.LAYOUT, allow_build=True, survey=False):
         self.path = path
         self.backups = ROOT/'Saved'/'LayoutBackups'
-        self.allow_build = allow_build and path == campus.LAYOUT
+        self.survey = survey
+        self.atlas = None
+        if survey:
+            self.backups /= 'Jiading'
+            if (TILES/'manifest.json').is_file():
+                self.atlas = json.loads((TILES/'manifest.json').read_text(encoding='utf8'))
+                if not (TILES/'official.jpg').is_file():
+                    self.atlas['official'] = None
+        self.allow_build = allow_build and path == (JIADING if survey else campus.LAYOUT)
         self.lock = threading.Lock()
         self.job = dict(state='idle')
         self.token = secrets.token_hex(24)
@@ -101,10 +112,16 @@ class Editor:
     def project(self):
         with self.lock:
             raw = self.path.read_bytes()
+        source=TILES/'buildings.json'
+        originals=[]
+        if self.survey and source.is_file():
+            originals=json.loads(source.read_bytes())
+            massing.validate(originals)
         return dict(data=json.loads(raw), revision=digest(raw),
+                    originals=originals,
                     models=dict(teaching=outline(campus.Building(campus.read(campus.DEFAULT))),
                                 dorm=outline(campus.Dorm(campus.read(campus.DORM)))),
-                    canBuild=self.allow_build, job=self.job)
+                    survey=self.survey, atlas=self.atlas, canBuild=self.allow_build, job=self.job)
 
     def commit(self, data, revision, build=False):
         if build and not self.allow_build:
@@ -138,7 +155,7 @@ class Editor:
         try:
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open('wb') as out:
-                result = subprocess.run(['cmd.exe','/d','/c','UE5.bat','Campus'],
+                result = subprocess.run(['cmd.exe','/d','/c','UE5.bat','Jiading' if self.survey else 'Campus'],
                                         cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
             self.job = dict(state='failed' if result.returncode else 'done')
         except OSError as exc:
@@ -154,8 +171,23 @@ class Editor:
         data = body['data']
         if not isinstance(data,dict) or len(data.get('paths',[]))>512:
             raise ValueError('需要校园 JSON 对象，最多支持 512 条道路')
-        templates, yard = campus.prepare(data)
-        result = preview(data,yard,templates)
+        layout = data.copy()
+        if self.survey:
+            if data.get('size') != [2000,2400]:
+                raise ValueError('嘉定标定场地固定为 2000 × 2400 m')
+            massing.validate(layout.pop('masses',[]))
+            network.validate(layout.pop('surveyRoads',[]),layout.pop('waterAreas',[]))
+            seen = set()
+            for mark in campus.array(layout.pop('marks',[])):
+                campus.fields(mark,('id','position'))
+                name = mark['id']
+                if not isinstance(name,str) or not name.strip() or len(name)>64 or name.casefold() in seen:
+                    raise ValueError('标记名称应唯一，长度为 1–64 个字符')
+                seen.add(name.casefold())
+                for value,limit in zip(campus.array(mark['position'],3),(1000,1200,500)):
+                    campus.number(value,-limit,limit)
+        templates, yard = campus.prepare(layout,survey=self.survey)
+        result = preview(layout,yard,templates)
         if action!='validate':
             result.update(self.commit(data,body['revision'],action=='build'))
         return result
@@ -165,13 +197,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, payload, kind='application/json', code=200):
+    def send(self, payload, kind='application/json', code=200, cache=False):
         if isinstance(payload,dict):
             payload=json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
         self.send_response(code)
-        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Content-Type',kind if cache else kind+'; charset=utf-8')
         self.send_header('Content-Length',str(len(payload)))
-        self.send_header('Cache-Control','no-store')
+        self.send_header('Cache-Control','private, max-age=86400, immutable' if cache else 'no-store')
+        self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',
             "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
@@ -187,7 +220,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         files={'/':('index.html','text/html'),'/style.css':('style.css','text/css'),
-               '/app.js':('app.js','text/javascript')}
+               '/atlas.js':('atlas.js','text/javascript'),'/app.js':('app.js','text/javascript'),
+               '/survey-tools.js':('survey-tools.js','text/javascript'),
+               '/masses.js':('masses.js','text/javascript'),'/network.js':('network.js','text/javascript')}
+        atlas=self.server.editor.atlas
+        if self.local() and atlas and self.path.startswith('/atlas/'+atlas['version']+'/'):
+            key=self.path.split('/',3)[-1]
+            if re.fullmatch(r'(plan|roof|road|green|water)/[0-4]-\d{1,2}-\d{1,2}\.png|official\.jpg',key):
+                try:
+                    payload=(TILES/key).read_bytes()
+                except FileNotFoundError:
+                    return self.send_error(404)
+                return self.send(payload,'image/png' if key.endswith('.png') else 'image/jpeg',cache=True)
         if not self.local() or self.path not in files:
             return self.send_error(404)
         name,kind=files[self.path]
@@ -223,10 +267,11 @@ def main():
     args=argparse.ArgumentParser()
     args.add_argument('--port',type=int,default=8051)
     args.add_argument('--no-browser',action='store_true')
+    args.add_argument('--sample',action='store_true',help='edit the original UE demo')
     opt=args.parse_args()
-    with serve(Editor(),opt.port) as server:
+    with serve(Editor() if opt.sample else Editor(JIADING,survey=True),opt.port) as server:
         url='http://'+server.host+'/'
-        print('ASchool Layout 0.5.3   '+url+'   Ctrl+C to stop')
+        print('ASchool Layout 0.5.7   '+url+'   Ctrl+C to stop')
         if not opt.no_browser:
             webbrowser.open(url)
         try:

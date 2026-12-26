@@ -27,9 +27,21 @@ __pycache__/
 /Content/Generated/*.scene
 !/Content/Generated/teaching_01_ue.scene
 !/Content/Generated/campus_ue.scene
+!/Content/Generated/jiading.scene
 
 # Retired four-quadrant vegetation from the two-building generator.
 /Content/ASchool/Residence/Meshes/Campus_GroveSiteEN.uasset
 /Content/ASchool/Residence/Meshes/Campus_GroveSiteES.uasset
 /Content/ASchool/Residence/Meshes/Campus_GroveSiteWN.uasset
 /Content/ASchool/Residence/Meshes/Campus_GroveSiteWS.uasset
+
+# Keep the third-party source, backups and same-name exports local in any folder.
+tongji-jiading.*
+
+# Local fieldwork and exported records. Keep blank forms in Docs/Fieldwork.
+/Fieldwork/
+/Local/
+/ASchool_Youyuan_*.json
+/Docs/Fieldwork/ASchool_Youyuan_*.json
+/output/
+/tmp/

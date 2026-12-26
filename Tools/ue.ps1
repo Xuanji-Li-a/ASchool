@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Check","Plan","Campus","CampusArt","CampusImport","Art","Import","Editor","Play","Build","Verify","Capture","Bench","Package")]
+    [ValidateSet("Check","Plan","Campus","CampusArt","CampusImport","Art","Import","Editor","Play","Build","Verify","Capture","Bench","Package","Jiading","Walk","WhiteBench","WhiteEditor")]
     [string]$Action = "Check",
     [string]$Engine = $env:ASCHOOL_UE,
     [string]$Blender = $env:ASCHOOL_BLENDER
@@ -71,6 +71,30 @@ if ($Action -in @('Plan','Art')) {
 }
 if (!(Test-Path $editor) -or !(Test-Path $build)) {throw "UE 5.6 missing at $Engine. Set ASCHOOL_UE to the UE_5.6 folder."}
 if (!$vs) {throw 'Visual Studio x64 C++ tools not found'}
+if ($Action -in @('Jiading','Walk','WhiteBench','WhiteEditor')) {
+    $map='/Game/ASchool/Jiading/Whitebox'
+    if ($Action -eq 'Jiading') {
+        if (!$Blender) {throw 'Set ASCHOOL_BLENDER to blender.exe'}
+        Invoke-SchoolTool python @('Tools/whitebox.py')
+        Invoke-SchoolTool $Blender @('-b','--factory-startup','--python-exit-code','1','--python','Tools/whitebox_blender.py')
+        Invoke-SchoolTool $build @('ASchoolEditor','Win64','Development',"-Project=$project",'-WaitMutex','-MaxParallelActions=3')
+        $stamp=Get-Date
+        Invoke-SchoolTool $cmdEditor @($project,'/Engine/Maps/Entry',"-ExecutePythonScript=$root\Tools\import_whitebox.py",'-unattended','-NoSound','-NoSplash','-NoLiveCoding','-stdout','-FullStdOutLogOutput')
+        if (!(Test-Path Saved/Whitebox.json) -or (Get-Item Saved/Whitebox.json).LastWriteTime -lt $stamp) {throw 'Whitebox not saved'}
+        Get-Content Saved/Whitebox.json
+        return
+    }
+    if (!(Test-Path Content/ASchool/Jiading/Whitebox.umap) -or !(Test-Path Content/Generated/jiading.scene)) {throw 'Run UE5.bat Jiading first'}
+    if ($Action -eq 'WhiteEditor') { & $editor $project $map; return }
+    if ($Action -eq 'Walk') { & $editor $project $map -game -windowed -ResX=1600 -ResY=900 -NoSplash; return }
+    $log="$root\Saved\Logs\WhiteBench.log"
+    New-Item -ItemType Directory -Force -Path "$root\Preview" | Out-Null
+    Invoke-SchoolTool $cmdEditor @($project,$map,'-game','-RenderOffscreen','-JiadingBench','-ResX=1600','-ResY=900','-ForceRes','-windowed','-NoSound','-NoSplash','-unattended','-NoVSync','-ExecCmds=quitafter 90',"-abslog=$log")
+    $stats=Select-String -Path $log -Pattern 'JiadingBench site'
+    if ($stats.Count -ne 4) {throw 'Incomplete whitebox benchmark'}
+    $stats | ForEach-Object {Write-Host $_.Line}
+    return
+}
 if ($Action -in @('Import','Campus','CampusImport','Build','Package')) {
     if (!(Test-Path $scene)) {Invoke-SchoolTool python @('Tools/generate.py')}
     if (!(Test-Path "$root\ASchool.sln")) {

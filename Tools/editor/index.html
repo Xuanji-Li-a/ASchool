@@ -6,12 +6,16 @@
 <meta name="editor-token" content="__TOKEN__">
 <title>ASchool · 校园布局编辑器</title>
 <link rel="stylesheet" href="/style.css">
+<script defer src="/atlas.js"></script>
+<script defer src="/masses.js"></script>
+<script defer src="/network.js"></script>
+<script defer src="/survey-tools.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
 <header>
  <strong><svg width="30" height="30" viewBox="0 0 30 30" fill="none"><rect width="30" height="30" rx="8" fill="#62dcc1"/><path d="M5 22 15 6l10 16-10-5Z" fill="#163738"/><path d="M15 6v11l10 5Z" fill="#337369"/></svg> ASchool</strong>
- <span class="version">V0.5.3</span><span class="name">校园布局</span><span id="dirty"></span>
+ <span class="version">V0.5.6</span><span class="name">校园布局</span><span id="dirty"></span>
  <div class="spacer"></div>
  <button id="open" data-icon="file">导入 JSON</button>
  <button id="export" data-icon="export">导出 JSON</button>
@@ -20,12 +24,37 @@
 </header>
 <main>
  <aside id="left">
+  <section id="atlas" hidden>
+   <h2>模型底图 <span>0.25 m / px</span></h2>
+   <select id="layer" aria-label="模型图层">
+    <option value="plan">全校正射图</option><option value="roof">建筑投影</option>
+    <option value="road">道路与铺装</option><option value="water">水系</option>
+    <option value="green">树木与植被</option><option value="">关闭底图</option>
+   </select>
+   <input id="opacity" aria-label="模型底图不透明度" type="range" min="0" max="100" value="100">
+   <label><input id="labels" type="checkbox" checked> 模型地标</label>
+   <div id="compare" hidden>
+    <label><input id="guide" type="checkbox"> 官方导览图 <kbd>V</kbd></label>
+    <input id="blend" aria-label="导览图不透明度" type="range" min="0" max="100" value="55" disabled>
+    <small id="residual"></small>
+   </div>
+  </section>
   <section><h2>参考底图</h2>
    <button class="wide dashed" id="image" data-icon="image">导入校园导览图</button>
    <div id="base"></div>
   </section>
   <section class="layers">
    <h2>场景对象 <span id="total"></span></h2>
+   <div id="routeFilters" hidden></div>
+   <div id="massFilters" hidden>
+    <select id="massFilter" aria-label="白模筛选">
+     <option value="all">全部白模</option><option value="building">主体建筑</option>
+     <option value="support">配套与附楼</option><option value="structure">构筑物</option>
+     <option value="outside">周边建筑</option><option value="walls">外墙推断</option>
+     <option value="changed">已修改</option><option value="open">未复核</option><option value="done">已复核</option>
+    </select>
+    <input type="range" id="massAlpha" min="0" max="100" value="66" aria-label="白模填充透明度" title="白模填充不透明度">
+   </div>
    <input type="search" id="search" placeholder="查找编号或类型" aria-label="搜索场景对象">
    <div id="tree"></div>
   </section>

@@ -1,6 +1,6 @@
 # V0.5.2 校园路网与轮廓楼
 
-双击 [Layout.bat](../Layout.bat) 打开[二维编辑器](LayoutEditor.md)。当前[示例校园](../Data/campus.json)保留原有 24 栋楼、两条河和东湖，在西侧增加两条曲线、斜向道路、入楼小路和 L 形的 WestHall。进入游戏后面向西北方，在斜交路口沿左前方铺砖小路走向雨棚即可进楼。按 R 返回路口。要恢复之前的出生点与布局可导入 [V0.4.2 示例](../Data/examples/campus_v042.json)。
+双击 [LayoutDemo.bat](../Tools/Launchers/LayoutDemo.bat) 打开[二维编辑器](LayoutEditor.md)。当前[示例校园](../Data/campus.json)保留原有 24 栋楼、两条河和东湖，在西侧增加两条曲线、斜向道路、入楼小路和 L 形的 WestHall。进入游戏后面向西北方，在斜交路口沿左前方铺砖小路走向雨棚即可进楼。按 R 返回路口。要恢复之前的出生点与布局可导入 [V0.4.2 示例](../Data/examples/campus_v042.json)。
 
 ## 在底图上描路
 

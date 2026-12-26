@@ -65,7 +65,7 @@ struct Lake
     std::string id;
     Point center{};
     float depth=0,water=0;
-    float minX=800, minY=800, maxX=-800, maxY=-800;
+    float minX=2500, minY=2500, maxX=-2500, maxY=-2500;
     std::vector<Point> rim;
     bool contains(float u,float v) const
     {
@@ -126,7 +126,7 @@ struct World
             for (int i=0;i<n;++i)
             {
                 Point p{};
-                if (!(in>>p.x>>p.y) || std::abs(p.x)>800 || std::abs(p.y)>800) return false;
+                if (!(in>>p.x>>p.y) || std::abs(p.x)>2500 || std::abs(p.y)>2500) return false;
                 float dx=p.x-lake.center.x,dy=p.y-lake.center.y;
                 float len=std::hypot(dx,dy);
                 if (len<1.f) return false;
@@ -147,14 +147,14 @@ struct World
             auto& r=rivers.emplace_back();
             int n,m;
             if (!(in>>r.id>>r.width>>r.depth>>r.water>>r.margin>>r.bank>>n>>m) ||
-                n<2 || n>1800 || m<0 || m>1024 || r.width<2 || r.width>45 ||
+                n<2 || n>6000 || m<0 || m>1024 || r.width<2 || r.width>45 ||
                 r.depth<.3f || r.depth>12 || r.water>-.25f || r.water< -3 ||
                 r.margin<.4f || r.margin>6 || (r.bank!="natural" && r.bank!="stone")) return false;
             Point right{},left{};
             for (int i=0;i<n;++i)
             {
                 float u,v,nx,ny;
-                if (!(in>>u>>v>>nx>>ny) || std::abs(u)>1200 || std::abs(v)>1200 ||
+                if (!(in>>u>>v>>nx>>ny) || std::abs(u)>2600 || std::abs(v)>2600 ||
                     std::abs(nx*nx+ny*ny-1)>.001f) return false;
                 float width=r.width,depth=r.depth;
                 if (profiles && (!(in>>width>>depth) || width<2 || width>45 || depth<.3f || depth>12))
@@ -202,7 +202,7 @@ struct World
             for (int j=0;j<(wall ? 2 : 4);++j)
             {
                 Point& p=q[j];
-                if (!(in>>p.x>>p.y) || std::abs(p.x)>810 || std::abs(p.y)>810) return false;
+                if (!(in>>p.x>>p.y) || std::abs(p.x)>2510 || std::abs(p.y)>2510) return false;
                 x0=std::min(x0,cell(p.x-margin)); x1=std::max(x1,cell(p.x+margin));
                 y0=std::min(y0,cell(p.y-margin)); y1=std::max(y1,cell(p.y+margin));
             }
@@ -279,8 +279,8 @@ struct World
             if (i)
             {
                 if (!(in >> p.id >> p.type >> p.x >> p.y >> p.z >> p.angle) ||
-                    (p.type!="teaching" && p.type!="dorm") || std::abs(p.x)>800 ||
-                    std::abs(p.y)>800 || p.z<0 || p.z>3 || std::abs(p.angle)>360)
+                    (p.type!="teaching" && p.type!="dorm") || std::abs(p.x)>2500 ||
+                    std::abs(p.y)>2500 || p.z<0 || p.z>3 || std::abs(p.angle)>360)
                     return false;
                 if (streaming && (!(in >> p.scaleZ) || p.scaleZ<.9f || p.scaleZ>1.1f)) return false;
                 p.cosine=std::cos(p.angle*.01745329252f);
@@ -339,8 +339,8 @@ struct World
             auto &o=boxes.emplace_back();
             o.site=site;
             if (!(in >> o.x >> o.y >> o.z >> o.w >> o.d >> o.h >> o.color >> o.kind >> o.material >> o.tag) ||
-                o.color.size() != 6 || o.w <= 0 || o.d <= 0 || o.h <= 0 || o.w > (yard ? 1600 : 500) || o.d > (yard ? 1600 : 500) ||
-                std::abs(o.x) > (yard ? 850 : 500) || std::abs(o.y) > (yard ? 850 : 500))
+                o.color.size() != 6 || o.w <= 0 || o.d <= 0 || o.h <= 0 || o.w > (yard ? 5000 : 500) || o.d > (yard ? 5000 : 500) ||
+                std::abs(o.x) > (yard ? 2550 : 500) || std::abs(o.y) > (yard ? 2550 : 500))
                 return false;
             // A single full-site lawn does not need a grid entry for every 3 m cell.
             if (yard && i==0 && o.kind==1 && o.material==8 && o.x==0 && o.y==0)

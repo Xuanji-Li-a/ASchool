@@ -75,7 +75,7 @@ def smooth(points,profiles):
                 (1-t)*tangents[i][j]-t*tangents[i+1][j]) for j in (0,1)))
     spine.append(points[-1])
     dimensions.append(profiles[-1])
-    check(len(spine)<=1800,'river too long')
+    check(len(spine)<=6000,'river too long')
     length=0.
     for i,(x,y) in enumerate(spine):
         a,b=spine[max(0,i-1)],spine[min(i+1,len(spine)-1)]
@@ -181,12 +181,13 @@ class Lake(Channel):
         self.index_bounds(size)
 
 
-def compile_lakes(data,rivers,footprints,roads):
+def compile_lakes(data,rivers,footprints,roads,check_spawn=True):
     lakes=[Lake(cfg,data.get("size",(360,340))) for cfg in array(data.get('lakes',[]))]
     check(len(lakes)<=4,'too many lakes')
     bodies=list(rivers)
     for lake in lakes:
-        check(not lake.near(*data['spawn'][:2],.45),f'{lake.id}: spawn overlaps lake')
+        if check_spawn:
+            check(not lake.near(*data['spawn'][:2],.45),f'{lake.id}: spawn overlaps lake')
         for key,poly in footprints:
             check(not any(lake.touches(poly)),f'{lake.id}: lake overlaps {key}')
         for road in roads:
@@ -198,13 +199,14 @@ def compile_lakes(data,rivers,footprints,roads):
     return lakes
 
 
-def compile_channels(data,footprints,roads):
+def compile_channels(data,footprints,roads,check_spawn=True):
     rivers=[Channel(cfg,data.get("size",(360,340))) for cfg in array(data.get('rivers',[]))]
     check(len({r.id.lower() for r in rivers})==len(rivers)<=8,'duplicate or too many rivers')
     sx,sy,_=data['spawn']
     occupied={}
     for r in rivers:
-        check(not r.near(sx,sy,.45),f'{r.id}: spawn overlaps river')
+        if check_spawn:
+            check(not r.near(sx,sy,.45),f'{r.id}: spawn overlaps river')
         for key,poly in footprints:
             check(not any(r.touches(poly)),f'{r.id}: river overlaps {key}')
         for i,(q,bounds) in enumerate(zip(r.quads,r.bounds)):

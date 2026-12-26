@@ -80,6 +80,7 @@ label{color:#405963;font-size:12px}
 #report,#job{font-size:12px;padding:10px 12px;background:#f0f4f6;border-radius:6px;overflow-wrap:anywhere;white-space:pre-line;line-height:1.7}
 #report.ok{color:#036a52;background:#e8f6f0}
 #report.error,#job.error{background:#fff0ee;color:#9e3228}
+#check:has(#report.error){position:sticky;bottom:0;background:white;box-shadow:0 -2px 12px #233d4d12}
 #report.warn{color:#93531d;background:#fff4da}
 #job{margin-top:8px}
 footer{font-size:12px;color:#51656d;border-top:1px solid var(--line);padding:3px 14px;gap:15px}
@@ -90,6 +91,36 @@ dialog::backdrop{background:#10233166}
 h1{font-size:18px;margin:0 0 12px}
 #message{white-space:pre-line;line-height:1.9;font-size:14px;margin-bottom:22px;overflow-wrap:anywhere}
 #message input{margin-top:8px}
-#toast{top:auto;bottom:98px;left:50%;transform:translateX(-50%);background:#142e36;color:white;border:0;padding:10px 16px;pointer-events:none;max-width:86%}
+#toast{top:auto;bottom:144px;left:50%;transform:translateX(-50%);background:#142e36;color:white;border:0;padding:10px 16px;pointer-events:none;max-width:86%}
 @media(max-width:1180px){main{grid-template-columns:196px minmax(0,1fr) 238px}section{padding:14px 12px}nav button{padding:6px 5px;min-width:34px}nav .sep{margin:0 1px}#scale{display:none}}
 @media(max-width:960px){main{grid-template-columns:175px minmax(0,1fr) 210px}.version,.name,#counts,nav .sep{display:none}nav button{min-width:28px;padding:5px 4px}header{gap:4px;padding:9px}section{padding:10px}#coords{display:none}#dirty{font-size:10px}}
+[hidden]{display:none!important}
+#atlas h2 span,#atlas kbd{font:11px "Segoe UI",sans-serif;color:#597176;margin-left:auto}
+#atlas label{display:flex;align-items:center;gap:6px}
+#compare{margin-top:12px;border-top:1px solid #e7eeeb;padding-top:12px}
+#compare small{display:block;margin:0}
+#atlas+section:has(#base:empty) h2{display:none}
+#atlas+section:has(#base:empty){padding-block:10px}
+#atlas[hidden]+section:has(#base:empty) h2{display:flex}
+#atlas kbd{border:1px solid #dbe4e3;padding:1px 5px;border-radius:4px}
+#panel .location{color:#147262;font-weight:600;line-height:1.6;font-size:13px}
+#panel .location:empty{display:none}
+#atlas~.layers{min-height:180px}
+#routeFilters,.routeStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+#routeFilters label,.linkEnds{display:flex;align-items:center;gap:4px;font-size:12px}
+#routeFilters #networkOpacity{grid-column:1/-1;margin:0}
+.linkEnds{margin-top:12px}
+.routeStats button{border:1px solid var(--line);border-left-width:4px;padding:6px 3px}
+#tree .pager{margin:2px 8px;justify-content:space-between}
+#tree .pager button{flex:none;padding:2px 12px;font-size:17px;border-color:var(--line)}
+#counts{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-height:800px){#atlas{padding-block:10px}#atlas~.layers{min-height:260px;padding-block:10px}}
+#massFilters{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#massFilters select{width:64%;font-size:12px}
+#massFilters input{flex:1;min-width:35px}
+.massName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tree .massItem{padding-block:5px;gap:5px}
+.mass-summary{font-size:13px;color:#30565b}
+#panel progress{display:block;width:100%;height:7px;margin:8px 0;accent-color:#008675}
+#solid{display:block;width:100%;height:100px;object-fit:contain;background:#edf3f2;border-radius:8px;margin-top:8px}
+.mass-caption{display:block;font-variant-numeric:tabular-nums}

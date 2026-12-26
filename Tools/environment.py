@@ -18,7 +18,7 @@ class Space:
         check(isinstance(self.id,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_-]{0,19}',self.id),'invalid space id')
         self.kind=cfg['type']
         check(self.kind in ('parking','plaza'),'unknown space type')
-        self.center=tuple(number(v,-800,800) for v in array(cfg['center'],2))
+        self.center=tuple(number(v,-2500,2500) for v in array(cfg['center'],2))
         w,d=array(cfg['size'],2)
         lot=self.kind=='parking'
         self.w=number(w,8 if lot else 4,120)
