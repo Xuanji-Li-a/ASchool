@@ -1,16 +1,17 @@
-# ASchool V0.6.3 · 友园 19 号楼参数化宿舍
+# ASchool V0.6.4 · 友园 19 号楼参数化宿舍
 
-双击 [PlayY19.bat](PlayY19.bat) 进入独立关卡。首层进门左转走到尽头，右手最后一间是四人间，倒数第二间是二人间。瞄准门窗按 E 或鼠标左键开关。F 切换飞行，F7 切换局部照明，R 回到入口。首次从源码构建请先运行 [BuildY19.bat](BuildY19.bat)。
+双击 [PlayY19.bat](PlayY19.bat) 进入独立关卡。首层进门左转走到尽头，右手最后一间是四人间，倒数第二间是二人间。瞄准门窗按 E 或鼠标左键开关。F 切换飞行，F7 切换局部照明，F8 切换画质，R 回到入口。首次从源码构建请先安装 NumPy 与 Pillow，再运行 [BuildY19.bat](BuildY19.bat)。
 
 | 工作内容 | 入口 |
 |---|---|
-| 调整房型、家具尺寸和床位 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [房型与生成说明](Docs/DormY19.md) |
+| 调整立面、材质、房型和家具 | [Y19.json](Data/Buildings/Jiading/Y19.json) · [参数与生成说明](Docs/DormY19.md) |
+| 共享 PBR 材质库 | [UE 资源](Content/ASchool/Shared/Surfaces) · [纹理清单、生成与复用](Tools/SurfaceLibrary/README.md) |
 | 生成与测试 | [BuildY19.bat](BuildY19.bat) · [CheckY19.bat](CheckY19.bat) |
 | 校园标定与漫游 | [Layout.bat](Layout.bat) · [PlayJiading.bat](PlayJiading.bat) |
 | 模型提取和旧示例编辑器 | [Tools/Launchers](Tools/Launchers) |
 | 实测记录与仓库整理 | [空白采集表](Docs/Fieldwork/Youyuan19-20.html) · [项目目录与提交清单](Docs/Workspace.md) |
 
-当前室内配置基于估算，独立关卡只读校园标定。修改房型后重新生成即可，无需编辑校园布局。
+立面参考友园 19 号楼照片，室内和构件尺寸仍按估算值生成。独立关卡保留临时入口，未加入 19–20 号连接楼。可在 `facade.courtyard` 调整窄窗、百叶和阳台分段，在 `facade.surfaces` 调整材料。重新构建只读校园标定。
 
 ## 嘉定校区与示例校园
 

@@ -13,6 +13,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 
 ADormBatch::ADormBatch()
 {
@@ -35,10 +38,15 @@ void ADormHUD::DrawHUD()
     Super::DrawHUD();
     const auto* Walker=Cast<ADormWalker>(GetOwningPawn());
     if (!Walker) return;
+    static const bool bTest=FParse::Param(FCommandLine::Get(),TEXT("DormCheck"));
+    if (bTest) return;
     DrawRect(FLinearColor(.012,.032,.045,.78),16,16,595,34);
     DrawText(Walker->Flying() ? TEXT("Y19   /   FLY      WASD   E/Q Up/Down     F Land     R Reset     H HUD")
                              : TEXT("Y19   /   WALK    WASD   Shift Run     E Use     F Fly     R Reset     H HUD"),
              FLinearColor::White,28,24,nullptr,1.1f);
+    DrawRect(FLinearColor(.012,.032,.045,.78),16,50,195,29);
+    DrawText(FString::Printf(TEXT("F7 Lights   F8 %s"),Walker->QualityLabel()),
+             FLinearColor::White,28,58,nullptr,1.0f);
     if (!Walker->Flying())
     {
         const float X=Canvas->SizeX*.5f, Y=Canvas->SizeY*.5f;
@@ -62,8 +70,6 @@ ADormWalker::ADormWalker()
     Eyes->SetRelativeLocation(FVector(0,0,76));
     Eyes->bUsePawnControlRotation=true;
     Eyes->FieldOfView=87;
-    Eyes->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
-    Eyes->PostProcessSettings.AmbientOcclusionIntensity=.82f;
     Eyes->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
     Eyes->PostProcessSettings.AmbientOcclusionRadius=54.f;
     bUseControllerRotationYaw=false;
@@ -79,6 +85,7 @@ void ADormWalker::BeginPlay()
     Super::BeginPlay();
     ReadSlides();
     ReadCeilingLights();
+    ApplyQuality(1);
     Start=GetActorLocation();
     StartView=GetActorRotation();
     StartView.Pitch=11;
@@ -140,6 +147,7 @@ void ADormWalker::Tick(float Seconds)
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
     UpdateSlides(Seconds);
+    if (PC->WasInputKeyJustPressed(EKeys::F8)) ApplyQuality((Quality+1)%3);
     if (PC->WasInputKeyJustPressed(EKeys::F7))
     {
         bUseLights=!bUseLights;
@@ -191,6 +199,11 @@ void ADormWalker::Tick(float Seconds)
 void ADormWalker::FollowRoute(float Seconds)
 {
     if (!Route.IsValidIndex(Target)) return;
+#if WITH_EDITOR
+    // Let async shader jobs retire before sampling a cold-start exterior.
+    if (Target==0 && Hold==0 && (GetWorld()->GetTimeSeconds()<1.5f ||
+        FAssetCompilingManager::Get().GetNumRemainingAssets()>0)) return;
+#endif
     auto* Move=GetCharacterMovement();
     const auto& P=Route[Target];
     const FVector Delta=P.Feet+FVector(0,0,92)-GetActorLocation();
@@ -253,6 +266,9 @@ void ADormWalker::FollowRoute(float Seconds)
     {
         double Pitch=0;
         if (P.Label==TEXT("Outside")) Pitch=11.;
+        if (P.Label==TEXT("Corner")) Pitch=12.;
+        if (P.Label==TEXT("Courtyard")) Pitch=30.;
+        if (P.Label==TEXT("Canopy")) Pitch=12.;
         if (P.Label==TEXT("Bath")) Pitch=-30.;
         if (P.Label==TEXT("Stair") || P.Label==TEXT("Desk")) Pitch=-12.;
         if (P.Label==TEXT("Room") || P.Label==TEXT("Twin")) Pitch=-7.;

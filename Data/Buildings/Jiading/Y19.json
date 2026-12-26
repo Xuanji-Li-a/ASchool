@@ -33,6 +33,48 @@
       "1": [{"side": "back", "bay": 9, "span": 2, "type": "common"}]
     }
   },
+  "facade": {
+    "plinth_height": 0.58,
+    "pier_width": 0.21,
+    "accent_every": 0,
+    "band_height": 0.19,
+    "crown_height": 0.20,
+    "courtyard": {
+      "return_width": 1.24,
+      "light_width": 0.55,
+      "light_sill": 1.02,
+      "light_height": 1.54,
+      "vent_height": 0.55,
+      "screen_width": 0.81,
+      "eaves": 0.78
+    },
+    "canopy_depth": 2.45,
+    "canopy_height": 0.34,
+    "window_trim": 0.044,
+    "sill_projection": 0.068,
+    "rail_base": 0.25,
+    "rail_spacing": 0.145,
+    "downpipe_every": 4,
+    "pipe_diameter": 0.083,
+    "ac_size": [0.79, 0.32, 0.52],
+    "sign": "Y19",
+    "surfaces": {
+      "Shell":    {"finish":"Render", "color":"E0DDDA", "repeat":2.4, "roughness":0.84, "metallic":0, "relief":0.41},
+      "Masonry":  {"finish":"Facing", "color":"898F9D", "repeat":1.68,"roughness":0.68, "metallic":0, "relief":0.76},
+      "Fascia":   {"finish":"Facing", "color":"A9AEB8", "repeat":1.68, "roughness":0.62, "metallic":0, "relief":0.65},
+      "Base":     {"finish":"Facing", "color":"9296A1", "repeat":1.68, "roughness":0.73, "metallic":0, "relief":0.74},
+      "Cladding": {"finish":"Metal",  "color":"CACCD1", "repeat":1.5, "roughness":0.47, "metallic":0.21, "relief":0.13},
+      "Frame":    {"finish":"Metal",  "color":"F0F2F3", "repeat":1.2, "roughness":0.32, "metallic":0.14, "relief":0.08},
+      "Screen":   {"finish":"Punch",  "color":"CFD1D9", "repeat":0.59,"roughness":0.52, "metallic":0.18, "relief":0.50},
+      "Stone":    {"finish":"Paving", "color":"B8B3A7", "repeat":3.6, "roughness":0.78, "metallic":0, "relief":0.76},
+      "Rail":     {"finish":"Upright","color":"BFC1CA", "repeat":1.68,"roughness":0.67, "metallic":0, "relief":0.64},
+      "Metal":    {"finish":"Metal",  "color":"38474B", "repeat":1.2, "roughness":0.34, "metallic":0.52, "relief":0.16},
+      "Tile":     {"finish":"Tile",   "color":"B6CCCA", "repeat":1.2, "roughness":0.42, "metallic":0, "relief":0.42},
+      "Floor":    {"finish":"Tile",   "color":"C7CAC6", "repeat":2.4, "roughness":0.55, "metallic":0, "relief":0.38},
+      "Oak":      {"finish":"Wood",   "color":"A9714A", "repeat":1.5, "roughness":0.53, "metallic":0, "relief":0.31},
+      "Maple":    {"finish":"Wood",   "color":"E1B888", "repeat":1.2, "roughness":0.48, "metallic":0, "relief":0.22}
+    }
+  },
   "openings": {
     "door_width": 0.96,
     "door_height": 2.15,

@@ -36,7 +36,7 @@ def templates(cfg, n, count, fields, number, require):
 
 
 def furnish(room, template, piece, controls, z, top, half, wall, inner, facade,
-            edge, op, win, require):
+            edge, op, win, require, finish=None):
     """Spawn static detail and linked moving parts, all in metres."""
     x1,x2 = room['bounds']
     side = 1 if room['side']=='back' else -1
@@ -45,6 +45,8 @@ def furnish(room, template, piece, controls, z, top, half, wall, inner, facade,
     head = sill+op['window_height']
     mid = room['door']
     start = half+wall
+    courtyard=finish and 'courtyard' in finish
+    sash='Frame' if courtyard else 'Metal'
 
     def slider(kind, a, b, p, low, high, distance, glass=False):
         # Only this small set of pieces moves. A non-solid sensor stays on the opening.
@@ -57,9 +59,9 @@ def furnish(room, template, piece, controls, z, top, half, wall, inner, facade,
             frame=.045
             part('Glass',a+frame,b-frame,p-.006,p+.006,low+frame,high-frame)
             for t in (a,b-frame):
-                part('Metal',t,t+frame,p-.017,p+.017,low,high)
+                part(sash,t,t+frame,p-.017,p+.017,low,high)
             for t in (low,high-frame):
-                part('Metal',a+frame,b-frame,p-.017,p+.017,t,t+frame)
+                part(sash,a+frame,b-frame,p-.017,p+.017,t,t+frame)
             grip=low+(high-low)*.42
             part('Trim',a+.02,a+.055,p-.033,p+.033,grip,grip+.21)
         else:
@@ -69,10 +71,10 @@ def furnish(room, template, piece, controls, z, top, half, wall, inner, facade,
                              target=bounds(a,b,p-.032,p+.032,low,high)))
         room.setdefault('controls',{})[kind]=len(controls)
 
-    def casing(a,b,p,q):
+    def casing(a,b,p,q,mat='Metal'):
         for t in (a-.042,b):
-            piece('Metal',t,t+.042,p-.012,q+.012,z,z+dh)
-        piece('Metal',a-.042,b+.042,p-.012,q+.012,z+dh,z+dh+.04)
+            piece(mat,t,t+.042,p-.012,q+.012,z,z+dh)
+        piece(mat,a-.042,b+.042,p-.012,q+.012,z+dh,z+dh+.04)
 
     left,right = mid-dw/2,mid+dw/2
     require(right+dw <= x2, 'Room door needs a clear sliding pocket')
@@ -85,24 +87,27 @@ def furnish(room, template, piece, controls, z, top, half, wall, inner, facade,
     a=room['balcony']-bd/2
     w=room['window']-win/4
     require(a+2*bd<=x2,'Balcony slider exceeds wall')
-    casing(a,a+bd,inner,facade)
+    casing(a,a+bd,inner,facade,sash)
     # The balcony panel runs inside the window track, leaving the sliding sash independent.
     slider('Balcony',a,a+bd,inner-.043,z+.015,z+dh,bd,True)
     slider('Window',w,w+win/2,inner+.03,sill,head,win/2,True)
     p=facade-.035
     piece('Glass',w+win/2,w+win,p-.006,p+.006,sill,head)
     for t in (w+win/2,w+win-.04):
-        piece('Metal',t,t+.04,p-.02,p+.02,sill,head)
+        piece(sash,t,t+.04,p-.02,p+.02,sill,head)
     for t in (sill,head-.04):
-        piece('Metal',w+win/2,w+win,p-.02,p+.02,t,t+.04)
-    piece('Trim',w-.04,w+win+.04,inner-.065,facade+.04,sill-.05,sill)
+        piece(sash,w+win/2,w+win,p-.02,p+.02,t,t+.04)
+    projection=finish['sill_projection'] if finish else .04
+    piece('Trim',w-.04,w+win+.04,inner-.065,facade+projection,sill-.05,sill)
     piece('Tile',x1,x2,facade,edge-.12,z,z+.018)
     rail = z+template['rail_height']
-    piece('Rail',x1,x2,edge-.12,edge,z,z+.48)
-    piece('Metal',x1,x2,edge-.10,edge-.02,rail-.055,rail)
-    for t in (x1,(x1+x2)/2-.025,x2-.05):
-        piece('Metal',t,t+.05,edge-.085,edge-.035,z+.48,rail-.055)
-    piece('Glass',x1+.05,x2-.05,edge-.064,edge-.056,z+.48,rail-.055)
+    if not courtyard:
+        base=z+(finish['rail_base'] if finish else .48)
+        piece('Rail',x1,x2,edge-.12,edge,z,base-(.052 if finish else 0))
+        piece('Metal',x1,x2,edge-.10,edge-.02,rail-.055,rail)
+        for t in (x1,(x1+x2)/2-.025,x2-.05):
+            piece('Metal',t,t+.05,edge-.085,edge-.035,base,rail-.055)
+        piece('Glass',x1+.05,x2-.05,edge-.064,edge-.056,base,rail-.055)
 
     bath = template['bathroom']
     if bath is None:

@@ -5,8 +5,9 @@
 | 位置 | 内容与处理方式 |
 |---|---|
 | Data/Buildings、Tools/Buildings | 宿舍配置、生成器、导入、测试。按版本一起提交 |
+| [Tools/SurfaceLibrary](../Tools/SurfaceLibrary/README.md) | 共享材质生成与导入脚本。提交源码和 UE 资源，排除 Build/Shared/Surfaces 下的 PNG 缓存 |
 | Source/ASchool/Dorm*.cpp 和 DormMode.h | 宿舍运行代码与门窗交互。新增源文件也要纳入 Git |
-| Content/ASchool/Buildings/Y19 | 独立关卡和配套材质。一起保存，避免材质引用缺失 |
+| Content/ASchool/Buildings/Y19、Content/ASchool/Shared/Surfaces | 独立关卡、配套材质及实例、共享 PBR 母材质与贴图。一起保存，避免材质引用缺失 |
 | Data/Jiading、Content/ASchool/Jiading、Content/Generated/jiading* | 校园标定、嘉定白模、地图与碰撞快照。公开前核对来源和再分发许可。重建 Y19 需要 Data/Jiading/campus.json |
 | [Tools/Launchers](../Tools/Launchers) | [底图](../Tools/Launchers/JiadingMap.bat)、[轮廓](../Tools/Launchers/JiadingBuildings.bat)、[路网](../Tools/Launchers/JiadingNetwork.bat) 和 [旧布局示例](../Tools/Launchers/LayoutDemo.bat) 入口。提取时仍从仓库根目录读取本地 blend |
 | Docs/Fieldwork | 可分享的空白记录工具。原始照片、已填写数据另存根目录 Fieldwork 或 Local |

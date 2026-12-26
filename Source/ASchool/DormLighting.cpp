@@ -1,7 +1,28 @@
 #include "DormMode.h"
+#include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "EngineUtils.h"
+
+const TCHAR* ADormWalker::QualityLabel() const
+{
+    return Quality==0 ? TEXT("Low") : Quality==1 ? TEXT("Balanced") : TEXT("High");
+}
+
+void ADormWalker::ApplyQuality(int32 Preset)
+{
+    Quality=FMath::Clamp(Preset,0,2);
+    PreviousLightEye.Z=-1.e8;
+    // Per-view settings only. Leave the campus and editor scalability untouched.
+    auto& Post=FindComponentByClass<UCameraComponent>()->PostProcessSettings;
+    Post.bOverride_AmbientOcclusionIntensity=true;
+    Post.bOverride_AmbientOcclusionQuality=true;
+    Post.bOverride_ScreenSpaceReflectionIntensity=true;
+    Post.AmbientOcclusionIntensity=Quality==0 ? .55f : .82f;
+    Post.AmbientOcclusionQuality=Quality==0 ? 20.f : Quality==1 ? 50.f : 80.f;
+    Post.ScreenSpaceReflectionIntensity=Quality==0 ? 0.f : Quality==1 ? 40.f : 70.f;
+    UE_LOG(LogTemp,Display,TEXT("Y19 quality %s"),QualityLabel());
+}
 
 void ADormWalker::ReadCeilingLights()
 {
@@ -25,7 +46,7 @@ void ADormWalker::RefreshLights()
     const FVector Eye=GetActorLocation()+FVector(0,0,76);
     if (FVector::DistSquared(Eye,PreviousLightEye)<4.) return;
     PreviousLightEye=Eye;
-    constexpr int32 Limit=12;
+    const int32 Limit=6+3*Quality;
     constexpr double Range=850.;
     struct FNearby { int32 Index; double Distance, Vertical; };
     TArray<FNearby,TInlineAllocator<40>> Nearby;

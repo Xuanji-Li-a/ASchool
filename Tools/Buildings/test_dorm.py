@@ -21,10 +21,104 @@ class DormTests(unittest.TestCase):
         self.assertAlmostEqual(ref['axis'], -12.47, delta=.05)
         self.assertEqual(json.dumps(self.campus), before)
 
+    def test_facade(self):
+        data=self.plan()
+        edge=data['size'][1]/2
+        lobby=next(r for r in data['rooms'] if r['kind']=='lobby')
+        center=lobby['door']
+        opening=self.cfg['layout']['entrance']['width']
+        boxes=data['boxes']
+        for mat,a,b,p,q,z,h in boxes:
+            if q<=0 and p< -edge+2 and h>0 and z<1.84:
+                self.assertTrue(b<=center-opening/2+.00001 or a>=center+opening/2-.00001,mat)
+        self.assertEqual(sum(b[0]=='Unit' for b in boxes),sum('window' in r for r in data['rooms']))
+        self.assertTrue(any(b[0]=='Pipe' for b in boxes))
+        # The centre of a merged bay must stay clear of decorative uprights.
+        for r in data['rooms']:
+            if r['span']<2:
+                continue
+            x=data['bays'][r['bay']]
+            y=(1 if r['side']=='back' else -1)*(edge+.08)
+            z=(r['floor']-1)*self.cfg['structure']['floor_height']+1.6
+            self.assertFalse(any(a<x<b and p<y<q and lo<z<hi
+                                 for mat,a,b,p,q,lo,hi in boxes if mat in ('Masonry','Pipe','Fascia')))
+
+    def test_facade_customisation_and_fallback(self):
+        original=self.plan()
+        skin=self.cfg['facade']
+        skin.update(ac_size=None,downpipe_every=0,canopy_depth=3.1,sign='19',rail_spacing=.22)
+        skin['surfaces']['Masonry']['color']='A89786'
+        new=self.plan()
+        self.assertFalse(any(b[0] in ('Unit','Louvre','Pipe','Fan') for b in new['boxes']))
+        self.assertTrue(any(b[0]=='Vent' for b in new['boxes']))
+        self.assertEqual(new['surfaces']['Masonry']['color'],'A89786')
+        self.assertFalse(any(b[0]=='Baluster' for b in new['boxes']))
+        self.assertAlmostEqual(next(s[1] for s in new['signs'] if s[-1]=='19'),-new['size'][1]/2-3.112)
+        del skin['courtyard']
+        for key in ('Frame','Screen'):
+            del skin['surfaces'][key]
+        old=self.plan()
+        self.assertTrue(any(b[0]=='Baluster' for b in old['boxes']))
+        self.assertEqual(len(old['route']),114)
+        del self.cfg['facade']
+        legacy=self.plan()
+        self.assertEqual(legacy['surfaces'],{})
+        self.assertEqual(len(legacy['route']),112)
+        self.assertEqual(old['controls'],legacy['controls'])
+        for x,y in zip(original['controls'],legacy['controls'],strict=True):
+            self.assertEqual(x['target'],y['target'])
+            self.assertEqual(x['travel'],y['travel'])
+            self.assertEqual([p[1:] for p in x['parts']],[p[1:] for p in y['parts']])
+        for k in ('furniture','rooms'):
+            self.assertEqual(original[k],legacy[k])
+
+    def test_courtyard_pairs(self):
+        data=self.plan()
+        count=sum('window' in r for r in data['rooms'])
+        for key,per_bay in [('Frame',5),('Blade',7),('Frost',2),('Screen',1),
+                            ('Fan',1),('Soffit',1),('Hanger',3)]:
+            total=sum(b[0]==key for b in data['boxes'])
+            if key=='Frame':
+                self.assertGreaterEqual(total,per_bay*count)
+            else:
+                self.assertEqual(total,per_bay*count)
+        # Ground floor, front bays 1 and 2. Narrow lights flank the common axis.
+        axis=data['bays'][1]
+        lights=[(a+b)/2 for mat,a,b,p,q,z,h in data['boxes']
+                if mat=='Frost' and q<0 and z<2 and abs((a+b)/2-axis)<1.5]
+        self.assertEqual(len(lights),2)
+        self.assertAlmostEqual(sum(lights),2*axis,places=5)
+        c=self.cfg['facade']['courtyard']
+        for key in ('return_width','light_width','light_height','screen_width','vent_height','eaves'):
+            prev=c[key]
+            c[key]=2.6
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                self.plan()
+            c[key]=prev
+
+    def test_facade_validation(self):
+        for section,key,bad in [('facade','pipe_diameter',.4),('facade','ac_size',[.75,.29,1.3]),
+                                ('facade','rail_spacing',0),('facade','window_trim',-.04),
+                                ('spec','repeat',0),('spec','color','sand'),('spec','roughness',1.2),
+                                ('spec','finish','missing')]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.cfg=json.loads(CONFIG.read_bytes())
+                f=self.cfg['facade']
+                (f if section=='facade' else f['surfaces']['Rail'])[key]=bad
+                self.plan()
+
+    def test_packed_surfaces(self):
+        from ..SurfaceLibrary.surface_maps import generate, FINISHES
+        for style in FINISHES:
+            pixels=generate(style,128)
+            self.assertEqual(pixels.shape,(128,128,4))
+            self.assertTrue((pixels==generate(style,128)).all())
+            self.assertTrue(all(pixels[:,:,i].std()>1 for i in range(4)))
+
     def test_passages(self):
         data = self.plan()
         self.assertEqual(sum(r['kind']=='room' for r in data['rooms']), 176)
-        self.assertEqual(len(data['route']), 112)
+        self.assertEqual(len(data['route']), 115)
         by_floor = {}
         for k in range(data['floors']):
             z = k*self.cfg['structure']['floor_height']
@@ -160,6 +254,7 @@ class DormTests(unittest.TestCase):
 
     def test_legacy(self):
         self.cfg['schema']=2
+        del self.cfg['facade']
         del self.cfg['furniture']
         old=self.plan()
         self.assertIsNone(old['furniture'])

@@ -47,6 +47,7 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Seconds) override;
     bool Flying() const { return bInspect; }
+    const TCHAR* QualityLabel() const;
     FString Hint() const;
 private:
     struct FPiece
@@ -73,6 +74,8 @@ private:
     bool UseSlide(int32 Id);
     void UpdateSlides(float Seconds);
     void ReadCeilingLights();
+    void ApplyQuality(int32 Preset);
+    int32 Quality=1;
     void RefreshLights();
     TArray<FVector> CeilingLights;
     UPROPERTY(Transient)

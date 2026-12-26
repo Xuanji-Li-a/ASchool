@@ -4,12 +4,11 @@ import hashlib
 import json
 import math
 import sys
-if __package__:
-    from . import fittings, furniture
-else:
-    import fittings, furniture
-
 ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from Tools.Buildings import fittings, furniture, facade as skin
+
 CAMPUS = ROOT/'Data/Jiading/campus.json'
 CONFIG = ROOT/'Data/Buildings/Jiading/Y19.json'
 OUT = ROOT/'Build/Y19'
@@ -63,7 +62,7 @@ def compile_plan(cfg, campus):
         cfg=dict(cfg,schema=2,room_types={'standard':dict(bathroom=None,window_width=None,rail_height=1.1)},
                  default_room='standard',assignments=[])
     fields(cfg, 'schema id units source provenance envelope structure layout openings stair room_types default_room assignments'
-           + (' furniture' if cfg.get('schema')==3 else ''))
+           + (' furniture' if cfg.get('schema')==3 else '') + (' facade' if 'facade' in cfg else ''))
     require(cfg['schema'] in (2,3) and (cfg['id'],cfg['units']) == ('Y19','m'), 'Expected Y19 schema 2/3 in metres')
     ref = reference(campus, cfg['source'])
     env, st, plan, op, steps = (cfg[k] for k in ('envelope','structure','layout','openings','stair'))
@@ -101,6 +100,9 @@ def compile_plan(cfg, campus):
     default_win = number(op['window_width'], 'window_width', .6, 3)
     sill = number(op['window_sill'], 'window_sill', .65, 1.3)
     wh = number(op['window_height'], 'window_height', .6, clear-sill-.08)
+    finish=cfg.get('facade')
+    if 'facade' in cfg:
+        skin.validate(finish,clear,edge-facade,op,slab,parapet,fields,number,require)
     widths = plan['bay_widths']
     require(isinstance(widths,list) and 5 <= len(widths) <= 40, 'Expected 5..40 bay_widths')
     count = len(widths)
@@ -221,7 +223,7 @@ def compile_plan(cfg, campus):
             dx=mid if is_lobby else x1+offset+door/2
             a,bx=dx-door/2,dx+door/2
             require(x1+.05<=a and bx<=x2-.05, f'Door does not fit {side} bay {b}')
-            paint={'room':'Wall','common':'Tint','lobby':'Accent'}[kind]
+            paint={'room':'Wall','common':'Tint','lobby':'Shell' if finish else 'Accent'}[kind]
             piece(paint,x1,a,half,half+wall)
             piece(paint,bx,x2,half,half+wall)
             piece(paint,a,bx,half,half+wall,z+dh,top)
@@ -229,11 +231,14 @@ def compile_plan(cfg, campus):
                               width=width,depth=depth,bounds=[x1,x2]))
             if is_lobby:
                 spawn=dx
-                piece('Accent',x1,a,inner,facade)
-                piece('Accent',bx,x2,inner,facade)
-                piece('Accent',a,bx,inner,facade,z+dh,top)
-                piece('Accent',x1,x2,edge,edge+1.2,top,top+slab)
-                signs.append([mid,-facade-.016,z+dh+(clear-dh)/2,min(.48,(clear-dh)*.72),'Y19'])
+                if finish:
+                    skin.portal(piece,x1,x2,a,bx,inner,facade,top,dh,require)
+                else:
+                    piece('Accent',x1,a,inner,facade)
+                    piece('Accent',bx,x2,inner,facade)
+                    piece('Accent',a,bx,inner,facade,z+dh,top)
+                    piece('Accent',x1,x2,edge,edge+1.2,top,top+slab)
+                    signs.append([mid,-facade-.016,z+dh+(clear-dh)/2,min(.48,(clear-dh)*.72),'Y19'])
                 continue
             for fraction in ((.39,.78) if kind=='room' and cfg['schema']==3 else (.48,)):
                 y=half+wall+depth*fraction
@@ -255,7 +260,10 @@ def compile_plan(cfg, campus):
             rooms[-1]['window']=w+win/4
             rooms[-1]['template']=template_name
             fittings.furnish(rooms[-1],template,piece,controls,z,top,half,wall,inner,facade,
-                              edge,op,win,require)
+                              edge,op,win,require,finish)
+            if finish:
+                skin.balcony_parts(finish,piece,x1,x2,facade,edge,z,top,w,win,z+sill,z+sill+wh,
+                                   z+template['rail_height'],b,require)
     require(not assignments, f'Room assignments do not match sleeping rooms: {list(assignments)[:4]}')
     furnishing=None
     if cfg['schema']==3:
@@ -269,11 +277,18 @@ def compile_plan(cfg, campus):
         box('Shell',x,x+ext,-edge,edge,roof,H)
     for y in (-edge,edge-ext):
         box('Shell',-L/2+ext,L/2-ext,y,y+ext,roof,H)
+    if finish:
+        skin.exterior(finish,box,signs,rooms,xs,L,edge,n,h,H,wall)
     # Waypoints use the same local metric axes as the generator, with feet on the floor.
     route=[]
     def point(x,y,k,yaw=0,label='-'):
         route.append([x,y,k*h,yaw,label])
     point(spawn,-edge-36,0,0,'Outside')
+    if finish:
+        point(-L/2-6,-edge-24,0,46,'Corner')
+        if 'courtyard' in finish:
+            point(-L*.32,-edge-8,0,39,'Courtyard')
+        point(spawn,-edge-9,0,0,'Canopy')
     point(spawn,0,0,90,'Hall')
     candidates=[r for r in rooms if r['floor']==1 and r['kind']=='room']
     sample=next((r for r in candidates if 'bath' in r),candidates[0] if candidates else None)
@@ -359,7 +374,7 @@ def compile_plan(cfg, campus):
     point(spawn,0,0)
     point(spawn,-edge-4,0)
     return dict(reference=ref, size=[L,W,H], floors=n, bays=xs, rooms=rooms, boxes=boxes, controls=controls,
-                furniture=furnishing,
+                furniture=furnishing,surfaces=finish['surfaces'] if finish else {},
                 route=route, spawn=route[0][:3], signs=signs, stair_rise=rise, clear_height=clear,
                 room_depth=depth, roof_height=parapet, stairs=stairs)
 
@@ -368,7 +383,7 @@ def main():
     raw, layout = CONFIG.read_bytes(), CAMPUS.read_bytes()
     result=compile_plan(json.loads(raw), json.loads(layout))
     result['revision']=hashlib.sha256(raw+layout).hexdigest()
-    summary={k:v for k,v in result.items() if k not in ('rooms','boxes','route','controls','signs','furniture')}
+    summary={k:v for k,v in result.items() if k not in ('rooms','boxes','route','controls','signs','furniture','surfaces')}
     summary['bed_spaces']=len((result['furniture'] or {}).get('instances',[]))
     summary.update(controls=len(result['controls']),bathrooms=sum('bath' in r for r in result['rooms']))
     summary.update(instances=len(result['boxes']), rooms=sum(r['kind']=='room' for r in result['rooms']))
